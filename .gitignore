@@ -1,0 +1,18 @@
+# secrets
+.env
+
+# competition data / wheels (large, not ours to share)
+data/
+harness_wheels/
+
+# local env + outputs
+.venv/
+build/
+results/
+.qodo/
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+
+# model weights (large)
+*.safetensors
