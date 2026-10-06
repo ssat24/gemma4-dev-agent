@@ -2,6 +2,17 @@
 
 Kaggle "Gemma 4 Developer Agent" competition entry.
 
+## Task
+
+Build a software-engineering agent on **Gemma 4** that reads a real GitHub issue,
+edits a Python repository inside a sandbox, and produces a patch that makes hidden tests pass.
+
+- Submission = declarative bundle (YAML + prompts, optional LoRA adapters). No Python code.
+- Model: `gemma-4-31b-it-qat-w4a16-ct` on vLLM, 4× L4, 32k context.
+- Per task: agent edits `/workspace` (Container A) → `git diff` → applied with hidden `test_patch` in fresh Container B → pytest exit 0 = resolved.
+- Score = resolved tasks / total tasks.
+- Limits: 60 min/task, 300 s/command, 5000-char output, 150 lines per `read_file`, offline.
+
 ## Layout
 
 ```
