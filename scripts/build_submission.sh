@@ -2,6 +2,7 @@
 # Zip submission/ into build/submission.zip (files at zip root).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+"$ROOT/scripts/check_submission.sh"
 mkdir -p "$ROOT/build"
 rm -f "$ROOT/build/submission.zip"
 cd "$ROOT/submission"

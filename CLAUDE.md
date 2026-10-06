@@ -1,0 +1,30 @@
+# Repo rules (MANDATORY)
+
+Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the README wins — fix this file.
+
+## 1. Submission rules (checked by `scripts/check_submission.sh`)
+- Declarative only: YAML + `.md/.txt` prompts + `.json/.safetensors` adapters. No Python entrypoints.
+- Exactly one root config: `submission/agent.yaml`.
+- Every agent uses model `gemma-4-31b-it-qat-w4a16-ct`. One base model only. LoRA via `adapter:` (rank ≤ 128, ≤ 8 adapters).
+- `max_output_tokens` and `thinking_budget` ≤ 32768. Default target: `thinking_budget: 4096`, `max_output_tokens: 16384`.
+- Use `include_thoughts: true` + `thinking_budget`. Never `thinking_level`.
+- Never set `system_instruction`, `http_options`, `safety_settings`, `response_schema`, `tools` in `generate_content_config`.
+- No symlinks, no `..`/absolute `!include` paths. Total size < 3 GiB.
+- `submission/prompts/harness_rules.md` MUST be `!include`-d into the root agent instruction. Do not weaken it.
+- `eval_config.yaml`: never copy the sample values (1 min / 10 calls). Use real budgets (e.g. 60 min, 100+ calls).
+
+## 2. Workflow rules
+- Build only with `scripts/build_submission.sh` (it runs `check_submission.sh` first and aborts on failure).
+- Before any submit: run local eval on at least the target task, read `results/*/logs/` and `test_outputs/`.
+- One task at a time. Current focus: `fastapi_15661` (notes: `tasks/fastapi_15661.md`).
+- Never put gold patches or hidden test content into prompts (no task leakage). Rules must be generic.
+
+## 3. Repo safety
+- Repo is PRIVATE. Never make it public.
+- Never commit `.env`, `data/`, `harness_wheels/`, `results/`, `build/`, `*.safetensors`.
+
+## 4. Local run (Mac, llama.cpp)
+- Model = competition model only. Locally: Gemma 4 31B GGUF (`~/models/gemma4/`) via `scripts/serve_llama.sh` (32k ctx, `--jinja`).
+- `configs/local_models.yaml` maps `gemma-4-31b-it-qat-w4a16-ct` → llama.cpp. Local only, never inside `submission/`.
+- Run one task: `scripts/run_local_eval.sh fastapi_15661` (runs `check_submission.sh`, checks server + Docker first).
+- GGUF quant ≠ competition W4A16 vLLM. Local score is a signal, not the real score.

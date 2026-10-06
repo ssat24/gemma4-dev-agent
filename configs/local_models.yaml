@@ -1,0 +1,8 @@
+# LOCAL ONLY (not part of submission). Passed to `swegemma eval --models-yaml`.
+# Routes the competition model name to a local llama.cpp server running Gemma 4 31B GGUF.
+# Start server first: scripts/serve_llama.sh
+models:
+  gemma-4-31b-it-qat-w4a16-ct:
+    path: openai/gemma-4-31b-it
+    api_base: http://127.0.0.1:8080/v1
+    api_key: EMPTY
