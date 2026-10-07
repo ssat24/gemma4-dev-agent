@@ -16,10 +16,11 @@ Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the
 ## 2. Workflow rules
 - Build only with `scripts/build_submission.sh` (it runs `check_submission.sh` first and aborts on failure).
 - Before any submit: run local eval on at least the target task, read `results/*/logs/` and `test_outputs/`.
-- One task at a time. Current focus: `fastapi_15661` (notes: `tasks/fastapi_15661.md`).
+- One task at a time. Current focus: `fastapi_15661` (notes: `docs/tasks/fastapi_15661.md`).
 - Never put gold patches or hidden test content into prompts (no task leakage). Rules must be generic.
 
 ## 3. Repo safety
+- `reference/` = other people's work. Read-only. Never copy it into `submission/`; ideas are fine, our own files only.
 - Repo is PRIVATE. Never make it public.
 - Never commit `.env`, `data/`, `harness_wheels/`, `results/`, `build/`, `*.safetensors`.
 

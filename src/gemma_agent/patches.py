@@ -145,14 +145,3 @@ def enrich(df):
     df = pd.concat([df.drop(columns=[c for c in sig.columns if c in df.columns]), sig], axis=1)
     df["any_location_hint"] = df[["mentions_file_path", "mentions_module", "mentions_symbol", "has_traceback"]].any(axis=1)
     return df
-
-
-def _self_test():
-    t1 = parse_patch("--- a/x.py\n+++ b/x.py\n@@ -1,2 +1,3 @@ def foo():\n a\n+b\n c\n--- a/y.py\n+++ b/y.py\n@@ -5 +5 @@\n-q\n+r\n")
-    t2 = parse_patch("diff --git a/n.py b/n.py\nnew file mode 100644\n--- /dev/null\n+++ b/n.py\n@@ -0,0 +1,2 @@\n+class Bar:\n+    pass\n")
-    assert [f["path"] for f in t1["files"]] == ["x.py", "y.py"] and t1["files"][0]["symbols"] == ["foo"]
-    assert t1["files"][1]["added"] == 1 and not t1["unterminated"] and t1["malformed"] == 0
-    assert t2["files"][0]["status"] == "added" and t2["files"][0]["symbols"] == ["Bar"]
-
-
-_self_test()

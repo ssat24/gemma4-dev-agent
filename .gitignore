@@ -16,3 +16,4 @@ __pycache__/
 
 # model weights (large)
 *.safetensors
+*.egg-info/

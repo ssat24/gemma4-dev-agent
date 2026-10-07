@@ -16,31 +16,41 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 ## Layout
 
 ```
-submission/       # our agent (built from scratch) -> zipped for Kaggle
-  agent.yaml      # required root agent (todo)
-  eval_config.yaml
-  prompts/ configs/ sub_agents/ adapters/
-  prompts/harness_rules.md  # mandatory agent rules (from harness README)
-configs/          # local_models.yaml: competition model name -> local llama.cpp
-scripts/          # check_submission.sh, build_submission.sh, serve_llama.sh, run_local_eval.sh
-tasks/            # per-task notes (fastapi_15661.md)
-CLAUDE.md         # mandatory repo rules
-notebooks/local/  # local (Mac, CPU) experiments
-reference/        # public Kaggle notebooks, read-only reference
-data/             # competition data (gitignored, ~21G)
-harness_wheels/   # swegemma / adk wheels (gitignored)
+├── submission/              # DELIVERABLE: declarative agent bundle → build/submission.zip
+│   ├── agent.yaml           #   root agent (todo, ours)
+│   ├── eval_config.yaml     #   per-task budgets
+│   ├── prompts/             #   harness_rules.md = mandatory agent rules
+│   ├── configs/ sub_agents/ adapters/
+├── src/gemma_agent/         # local Python tooling (EDA, task cards, tool checks) — editable install
+├── tests/                   # unit tests for src/
+├── notebooks/               # 01-local-starter.ipynb (uses src/ via %autoreload)
+├── scripts/                 # check / build / serve llama.cpp / local eval
+├── configs/                 # local-only configs (local_models.yaml → llama.cpp)
+├── docs/tasks/              # per-task notes (fastapi_15661.md)
+├── reference/               # OTHER people's Kaggle notebooks — read-only, never copy
+├── CLAUDE.md                # mandatory repo rules
+├── Makefile  pyproject.toml  .env.example
+└── data/ harness_wheels/ build/ results/   # gitignored
+```
+
+## Setup
+
+```bash
+cp .env.example .env          # add KAGGLE_API_TOKEN
+make install                  # pip install -e '.[dev]' into .venv
+make test
 ```
 
 ## Run one task locally
 
 ```bash
-scripts/serve_llama.sh                     # terminal 1: Gemma 4 31B GGUF on :8080
+make serve                    # terminal 1: Gemma 4 31B GGUF on :8080
 docker build -t swebench-sandbox:latest -f data/docker/Dockerfile.sandbox data/docker   # once
-scripts/run_local_eval.sh fastapi_15661    # terminal 2
+make eval TASK=fastapi_15661  # terminal 2
 ```
 
 ## Build for Kaggle
 
 ```bash
-scripts/build_submission.sh   # runs check_submission.sh, then zips -> build/submission.zip
+make build                    # check_submission.sh, then zip → build/submission.zip
 ```

@@ -1,0 +1,26 @@
+[project]
+name = "gemma-agent"
+version = "0.1.0"
+description = "Local tooling for the Kaggle Gemma 4 Developer Agent competition (EDA, task cards, checks)."
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "networkx",
+    "pyyaml",
+    "ipython",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
