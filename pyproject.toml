@@ -10,6 +10,7 @@ dependencies = [
     "networkx",
     "pyyaml",
     "ipython",
+    "openai>=3.28.0",
 ]
 
 [project.optional-dependencies]
