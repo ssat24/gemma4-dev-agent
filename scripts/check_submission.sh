@@ -25,7 +25,7 @@ size=$(du -sk "$SUB" | cut -f1)
 
 # 5. single model, the competition one
 models=$(grep -rhE '^\s*model:' "$SUB" --include='*.yaml' --include='*.yml' \
-  | sed -E 's/.*model:\s*//; s/["'\'']//g; s#^(openai|google|hosted_vllm|custom)/##' | sort -u)
+  | sed -E 's/.*model:[[:space:]]*//; s/[[:space:]]*$//; s/["'\'']//g; s#^(openai|google|hosted_vllm|custom)/##' | sort -u)
 if [ -n "$models" ] && [ "$models" != "gemma-4-31b-it-qat-w4a16-ct" ]; then
   err "only model gemma-4-31b-it-qat-w4a16-ct allowed, found: $models"
 fi
@@ -44,6 +44,7 @@ grep -rnE '^\s*(system_instruction|http_options|safety_settings|response_schema)
 # 8. harness rules prompt must be wired in
 grep -rq 'harness_rules.md' "$SUB" --include='*.yaml' --include='*.yml' \
   || err "prompts/harness_rules.md is not !include-d in any agent yaml"
+"$ROOT/scripts/sync_prompt.sh" --check || fail=1
 
 # 9. no thinking_level (breaks vLLM /v1 + LoRA)
 grep -rnE '^\s*thinking_level:' "$SUB" --include='*.yaml' --include='*.yml' \

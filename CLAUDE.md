@@ -11,6 +11,7 @@ Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the
 - Never set `system_instruction`, `http_options`, `safety_settings`, `response_schema`, `tools` in `generate_content_config`.
 - No symlinks, no `..`/absolute `!include` paths. Total size < 3 GiB.
 - `submission/prompts/harness_rules.md` MUST be `!include`-d into the root agent instruction. Do not weaken it.
+- System prompt: edit `prompts/system.md` only, then `scripts/sync_prompt.sh` (writes it above the `# HARNESS RULES` block). Never hand-edit the top of `harness_rules.md`.
 - `eval_config.yaml`: never copy the sample values (1 min / 10 calls). Use real budgets (e.g. 60 min, 100+ calls).
 
 ## 2. Workflow rules

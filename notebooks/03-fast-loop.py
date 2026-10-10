@@ -23,20 +23,45 @@ def sh(cmd, cwd=REPO, timeout=600):
     return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
 
 
-# %% System prompt (edit here, re-run this cell + Agent cells)
-# Generic rules only. No task hints. Later copy to submission/prompts/system.md.
-SYSTEM = """You are a software engineer fixing an issue in a Python repository.
-The repository is the current directory. All file paths are relative to the repository root.
+# %% System prompt = the submission's agent.yaml instruction (edit the .md, re-run this cell + Agent cells)
+# Generic rules only. No task hints.
+SYSTEM = cfg.PROMPT_FILE.read_text()
 
-Work in this order:
-1. Read the issue. Note any file, function or error it names.
-2. Find the relevant code (run_command with grep, or read_file). Read it before editing.
-3. Reproduce the problem with a small script or an existing test.
-4. Make the smallest change that fixes the root cause. Do not edit tests to make them pass.
-5. Run the existing tests for the code you changed.
-6. Call submit_patch when done.
 
-Use tools for every step. Keep tool output short (use grep, head, -q flags)."""
+def task_prompt(row):
+    """First user message, same sections as the harness build_agent_prompt (§5.2). No graph tools here."""
+    tree = sh('find . -maxdepth 3 -not -path "./.git/*" -not -name "*.pyc" -not -name "__pycache__" '
+              '| sort | head -150').stdout.strip()
+    hints = row.get("hints_text")
+    hints = hints.strip() if isinstance(hints, str) else ""
+    return "\n".join([
+        f"You are evaluating a software engineering task for repository {row.repo}.\n\n"
+        f"Problem Statement:\n{row.problem_statement}\n",
+        *([f"## Hints:\n{hints}\n"] if hints else []),
+        "## Task Budget (Session terminates when any budget is exhausted)\n"
+        f"- Time allowance: {float(cfg.MAX_TIME_MIN)} minutes\n- Tool calls allowance: {cfg.MAX_TOOL_CALLS} calls\n"
+        f"- Max loop iterations: {cfg.MAX_TURNS} turns\n",
+        "## Execution Environment Rules\n"
+        f"- Single command timeout: {cfg.CMD_TIMEOUT} seconds (commands exceeding this fail without ending the session)\n"
+        f"- Command output limit: {cfg.MAX_OUT} characters\n"
+        f"- File view limit: {cfg.MAX_FILE_LINES} lines per read_file call\n"
+        f"- File character limit: {cfg.MAX_FILE_CHARS} characters per read_file call\n"
+        "- Environment is offline (no network/PyPI access). All repository and test dependencies are ALREADY "
+        "pre-installed. Do NOT attempt to run pip install or download packages.\n",
+        "## Instructions:\n"
+        "0. All source code is under `/workspace`. Do NOT search outside `/workspace` (e.g. `/usr/`, `/wheels/`, "
+        "system site-packages). If imports fail, the issue is in the source code under `/workspace`, not in missing "
+        "system packages.\n"
+        "1. Analyze the problem statement and any provided hints carefully to identify all requested script paths, "
+        "CLI subcommands, or Python modules.\n"
+        "2. Inspect existing codebase conventions and test files before making edits.\n"
+        "3. Verify your implementation using targeted tests or inline assertions before submitting.\n"
+        "4. Call submit_patch only after your implementation is complete and verified.\n"
+        "5. As your final action, you must return a text-only response reporting your completion to terminate "
+        "the session.",
+        "## Workspace Layout\nThe repository is located at `/workspace`. Here is the directory tree (up to 3 levels):\n"
+        f"```\n{tree}\n```\n",
+    ])
 
 
 # %% Tools (same names, args and limits as the harness tools)
@@ -53,9 +78,9 @@ def err(kind, msg, **details):
 
 
 def resolve(filepath):
-    p = filepath.removeprefix("/workspace/").lstrip("/")
-    if ".." in Path(p).parts:
-        raise ValueError("path must not contain '..'")
+    p = filepath.removeprefix("/workspace/")
+    if p.startswith("/") or ".." in Path(p).parts:     # harness: file tools only inside /workspace (no /tmp)
+        raise ValueError(f"Path traversal detected: '{filepath}' escapes workspace root.")
     return REPO / p
 
 
@@ -63,6 +88,7 @@ def run_command(command):
     env = {k: v for k, v in os.environ.items() if not k.startswith(cfg.SECRET_PREFIXES)}
     env.update(PATH=f"{VENV}/bin:" + env["PATH"], VIRTUAL_ENV=str(VENV))
     try:
+        command = command.replace("/workspace", str(REPO))      # prompt says /workspace (harness repo path)
         r = subprocess.run(["bash", "-c", command], cwd=REPO, capture_output=True, text=True,
                            timeout=cfg.CMD_TIMEOUT, env=env)
     except subprocess.TimeoutExpired:
@@ -306,7 +332,7 @@ def start_agent(row):
     model = cfg.MODEL or client.models.list().data[0].id
     messages = [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": f"Fix this issue in the repository.\n\n<issue>\n{row.problem_statement}\n</issue>"},
+        {"role": "user", "content": task_prompt(row)},
     ]
     config = dict(task=cfg.TASK, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,

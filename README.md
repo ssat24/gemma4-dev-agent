@@ -17,10 +17,11 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 
 ```
 ├── submission/              # DELIVERABLE: declarative agent bundle → build/submission.zip
-│   ├── agent.yaml           #   root agent (todo, ours)
-│   ├── eval_config.yaml     #   per-task budgets
-│   ├── prompts/             #   harness_rules.md = mandatory agent rules
-│   ├── configs/ sub_agents/ adapters/
+│   ├── agent.yaml           #   root agent: 1 LlmAgent, 9 harness tools, instruction = prompts/harness_rules.md
+│   ├── eval_config.yaml     #   per-task budgets (60 min, 100 calls, 500 turns)
+│   ├── prompts/             #   harness_rules.md = THE prompt = prompts/system.md + HARNESS RULES (scripts/sync_prompt.sh)
+│   ├── configs/             #   sampling.yaml (temp 1.0, thinking_budget 4096)
+│   └── sub_agents/ adapters/   # empty for now
 ├── src/gemma_agent/         # local Python tooling (EDA, task cards, tool checks, fast-loop config/tracing) — editable install
 ├── tests/                   # unit tests for src/
 ├── notebooks/               # 01-local-starter.ipynb, 02-scratch.py (EDA), 03-fast-loop.py (fast dev loop)

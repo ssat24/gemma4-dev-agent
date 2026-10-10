@@ -14,14 +14,17 @@ OUT="$ROOT/results/kaggle/$TASK/$(date +%Y%m%d_%H%M%S)"
 # 1. One script = Kaggle header + embedded gemma_agent loop modules + our loop (unchanged)
 rm -rf "$BUILD" && mkdir -p "$BUILD"
 sed "s/__TASK__/$TASK/" "$ROOT/scripts/kaggle_fast_loop_header.py" > "$BUILD/fast_loop.py"
-python3 - "$ROOT/src/gemma_agent" >> "$BUILD/fast_loop.py" <<'EOF'
+python3 - "$ROOT/src/gemma_agent" "$ROOT/submission/prompts/harness_rules.md" >> "$BUILD/fast_loop.py" <<'EOF'
 import base64, pathlib, sys
 src = pathlib.Path(sys.argv[1])
 mods = {f"gemma_agent.{n}": base64.b64encode((src / f"{n}.py").read_bytes()).decode()
         for n in ("loop_config", "loop_tracing")}          # import order: tracing needs config
+prompt = base64.b64encode(pathlib.Path(sys.argv[2]).read_bytes()).decode()
 print(f"""
-# ───── embedded src/gemma_agent loop modules (kernel = one file; no repo checkout on Kaggle) ─────
+# ───── embedded submission prompt + src/gemma_agent loop modules (kernel = one file; no repo checkout) ─────
 import base64 as _b64, types as _types
+os.environ["AGENT_PROMPT"] = "/tmp/harness_rules.md"
+Path(os.environ["AGENT_PROMPT"]).write_bytes(_b64.b64decode({prompt!r}))
 _pkg = sys.modules.setdefault("gemma_agent", _types.ModuleType("gemma_agent"))
 _pkg.__path__ = []
 for _name, _code in {mods!r}.items():

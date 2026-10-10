@@ -62,6 +62,7 @@ WORK = Path(os.environ.get("FAST_WORK", ROOT / "build" / "fast" / TASK))
 REPO = WORK / "repo"
 VENV = WORK / ".venv"
 WHEELS = os.environ.get("FAST_WHEELS")       # offline wheel dir for the test env (None = use uv + PyPI)
+PROMPT_FILE = Path(os.environ.get("AGENT_PROMPT", ROOT / "submission" / "prompts" / "harness_rules.md"))  # = agent.yaml instruction
 SECRET_PREFIXES = ("LANGFUSE_", "OLLAMA_", "KAGGLE_")   # model's shell must not see keys (`env` → trace)
 
 # Harness continuation messages (§5.3), picked by how the turn ended
