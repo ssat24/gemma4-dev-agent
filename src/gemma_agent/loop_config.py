@@ -54,7 +54,7 @@ MAX_FILE_CHARS = 10000      # chars per read_file call. Fixed
 PRICE_PER_M = {"input": float(os.environ.get("PRICE_IN_PER_M", 0)),     # USD per 1M input tokens
                "output": float(os.environ.get("PRICE_OUT_PER_M", 0))}  # USD per 1M output tokens
 
-GRADE_WITH_GOLD = False     # True = grade the gold patch instead (sanity check, model not used)
+GRADE_WITH_GOLD = os.environ.get("GOLD") == "1"  # True = grade the gold patch instead (sanity check, model not used)
 
 # --- Paths
 DATA_DIR = Path(os.environ.get("TASK_DATA_DIR", ROOT / "data"))

@@ -19,6 +19,10 @@ bad=$(find "$SUB" -type f ! -name '.gitkeep' ! -name '.DS_Store' \
   ! -name '*.py' ! -name '*.json' ! -name '*.safetensors')
 [ -z "$bad" ] || err "bad file types: $bad"
 
+# 3b. .py only as ADK skill scripts (skills/<name>/scripts/*.py)
+badpy=$(find "$SUB" -name '*.py' | grep -vE "^$SUB/skills/[^/]+/scripts/[^/]+\.py$")
+[ -z "$badpy" ] || err ".py allowed only in skills/<name>/scripts/: $badpy"
+
 # 4. size < 3 GiB
 size=$(du -sk "$SUB" | cut -f1)
 [ "$size" -lt 3145728 ] || err "submission is ${size} KiB, must be < 3 GiB"

@@ -20,32 +20,52 @@ So: understand the issue, find the matching code, and change source code so that
 - `run_command`: shell in `/workspace` (grep, ls, git, python, pytest).
 - `read_file`: read a file, max 150 lines per call (use `start_line`/`end_line`).
 - `edit_file`: replace `old_string` with `new_string`. Copy `old_string` from a fresh `read_file`; it must match one spot only (add surrounding lines to make it unique). Does not work on empty files.
+  Write `old_string` / `new_string` as plain code with real line breaks, never `\n` escapes. If `edit_file` fails twice, `read_file` those exact lines again and copy them; do not retry the same call.
 - `write_file`: create a new file (or fully rewrite a small one).
 - File tools work only inside `/workspace`. Scratch files go in `/tmp` via `run_command` (`cat > /tmp/check.py <<'EOF'`).
 - `search_similar_code`, `get_code_neighbors`, `get_code_subgraph`: code graph search over the repo. Use them to find code and callers fast. If they return nothing useful, use `grep`.
+- `run_skill_script` with skill `repo-ast`: Abstract Syntax Tree index of the repo. Small output, no need to read whole files.
+  Call: `run_skill_script(skill_name="repo-ast", file_path="scripts/repo_ast.py", args=["<command>", "<arg>"])`.
+  - `["map"]`: all source files by directory; `["map", "<dir>"]`: each file's classes, functions, constants.
+  - `["outline", "<file.py>"]`: classes, methods, signatures, decorators, `start-end` lines, constants, imports.
+  - `["find", "<name>"]`: where a symbol is defined. `["refs", "<name>"]`: who calls or imports it.
+  - `["show", "<name or Class.method>"]`: the code of one function in ONE call (docstrings and huge signatures collapsed, real line numbers). Use it instead of paging with `read_file`.
+  - `["tests", "<file.py or name>"]`: test files that use it (run those after your change).
 - `get_status`: remaining budget (free). `submit_patch`: finish the task (free).
 
 ## Context is small (32k tokens)
 Every tool output stays in the conversation until the end. Big outputs push out the context and the session dies.
 - Search only source code: `grep -rn "<keyword>" --include=*.py --exclude-dir=docs . | head -30`. Never `grep -r` the whole repo without `--include` and `| head`.
 - Find files by name with `find . -name "*<word>*" -not -path "./docs/*" | head -20`.
-- Read only the lines you need (`grep -n` first, then `read_file` with `start_line`/`end_line`).
+- Read only the lines you need. For any file over 200 lines: `repo-ast outline <file>` first, then `repo-ast show <function>` to read it (one call, docstrings hidden).
 - Never run the whole test suite. Run one test file: `python -m pytest tests/test_x.py -q -x 2>&1 | tail -30`.
 
 ## Work in this order
 1. Read the issue. Note every file, function, class, error message and example input/output it names. Decide the task type:
-   - **Bug fix**: find the root cause and fix it there.
+   - **Bug fix** (title says fix / bug / error / wrong / missing, or 🐛): existing code gives the wrong result. Find the root cause and fix that logic. Do NOT add new parameters, options or public API for a bug fix.
    - **New feature in existing code**: mirror the closest existing feature (signature style, options, errors).
    - **New file / module / script**: put it where similar files live and copy the structure of the most similar neighbor (imports, CLI library, `main`/`app` pattern, constants at top). If neighbors are importable as a package (`__init__.py`, or tests do `from <folder>.<file> import ...`), make yours importable the same way.
      - Name: use the file name the issue gives. If none, build it from the key words of the title in the repo's style (e.g. title "Automate report export" → `export_report.py`). Do not use a shorter generic name.
      - Structure: tests import pieces by name, so put each step in its own small top-level function, and constants and enums at module level. A CLI command only parses options and calls those functions. If neighbor scripts define a module-level CLI object (e.g. `app = typer.Typer()`), define yours the same way.
    - **Vague issue / empty PR template**: the title and any linked reference are the spec. Build the most obvious version of what the title says.
-2. Find the relevant code (code graph tools, or the safe `grep` above). Repos differ: first find the package folder (`<name>/` or `src/<name>/`) and `tests/`. Skip `docs/`, `examples/`, translations and CI files unless the issue is about them. Read the code before editing. Check who calls it.
+2. Find the relevant code: `repo-ast` `map` once, then `find` / `outline` (or code graph tools, or the safe `grep` above). Read only the line ranges you need. Repos differ: first find the package folder (`<name>/` or `src/<name>/`) and `tests/`. Skip `docs/`, `examples/`, translations and CI files unless the issue is about them. Read the code before editing. Check who calls it.
 3. If the issue is vague: look at neighbor files, similar code, existing tests, docs and `git log --oneline -10`. Copy the closest existing pattern.
 4. Reproduce the problem with a small script in `/tmp` (e.g. `/tmp/repro.py`) or an existing test. It must FAIL before your fix. For new features, write a small check of the expected behavior.
 5. Make the smallest change that fixes the root cause. Fix shared helpers once instead of patching every caller. Do not edit tests to make them pass.
 6. Run your check again, then the existing tests for the code you changed (`python -m pytest tests/test_x.py -q -x`). New modules must import cleanly: `python -c "import <module>"`.
 7. Run `git status --short`. Only intended source files may be changed. Then call `submit_patch`. After it succeeds, reply with one short line of text and stop.
+
+## How an expert finds a bug fast (about 10 tool calls)
+1. Say the bug in one line: "thing T is missing / wrong in output O when the user does U".
+2. Follow the data, not the files: one `grep -rn "<name of T>" --include=*.py <package>` shows where T is created, copied and read. The bug is usually where T is created.
+3. Ask `repo-ast` which function holds that line (`outline <file>`), then read only that function's line range.
+4. Compare the code's condition with the issue: the code creates T only in case A, the issue is about case B.
+5. Ask how case B reaches this function (`refs <function>`). Often it takes another path that skips the check.
+6. Reproduce case B in `/tmp`. It must fail.
+7. Fix it in the shared function so every path gets it (move the check to where all paths pass). Do not patch one caller.
+8. Rerun the repro, then the neighbor tests. If tests error, run them on the original code too (`git stash`, run, `git stash pop`): same errors before your change = environment, not you.
+
+Never run the same search or read the same lines twice: the answer is already above. If you have used 40% of the budget and not edited anything, stop exploring and fix the most likely spot.
 
 ## Fix quality
 - If the issue shows the fix, apply that fix at that spot. Do not add extra changes.
