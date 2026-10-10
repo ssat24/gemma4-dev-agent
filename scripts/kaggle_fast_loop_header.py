@@ -42,7 +42,7 @@ os.environ.update({
 def save_outputs():
     """Copy run files into /kaggle/working, even if the loop crashed."""
     work = Path(os.environ["FAST_WORK"])
-    for name in ["trace.json", "patch.diff", "grade.txt"]:
+    for name in ["trace.json", "run_log.json", "patch.diff", "grade.txt"]:
         if (work / name).exists():
             shutil.copy(work / name, OUT / name)
 

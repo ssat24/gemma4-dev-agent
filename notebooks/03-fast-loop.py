@@ -1,41 +1,27 @@
-# %% Config
-# Fast dev loop: Gemma 4 solves one task directly on this machine. No Docker, no swegemma.
-# Model: Ollama Cloud gemma4:31b (needs OLLAMA_API_KEY). Kaggle: scripts/kaggle_fast_loop.sh sets LLM_URL (vLLM).
-# Ollama is not the competition W4A16 build: use for fast iteration, confirm on Kaggle.
+# %% Setup: config + tracing live in src/gemma_agent/loop_config.py and loop_tracing.py
+import inspect
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 from openai import OpenAI
 
-ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().resolve().parent
-for _ln in (ROOT / ".env").read_text().splitlines() if (ROOT / ".env").exists() else []:
-    if "=" in _ln and not _ln.lstrip().startswith("#"):  # repo .env (gitignored): keys for Jupyter kernels
-        os.environ.setdefault(*(x.strip().strip('"') for x in _ln.split("=", 1)))
+from gemma_agent import loop_config as cfg
+from gemma_agent.loop_tracing import Run, cost_of, fetch_trace_cost, pytest_counts, token_summary, usage_of
 
-TASK = os.environ.get("TASK", "fastapi_14786")
-ON_KAGGLE = bool(os.environ.get("LLM_URL"))  # set by kaggle/fast_loop/header.py
-URL = os.environ.get("LLM_URL") or "https://ollama.com/v1"
-API_KEY = "EMPTY" if ON_KAGGLE else os.environ["OLLAMA_API_KEY"]
-MODEL = os.environ.get("LLM_MODEL") or (None if ON_KAGGLE else "gemma4:31b")  # None = first model listed
-EXTRA = {} if ON_KAGGLE else {"reasoning_effort": "high"}  # Ollama: thinking on (vLLM: chat template does it)
-RETRIES = 8                         # hosted APIs return random 5xx; client retries with backoff
-MAX_STEPS = 40                      # tool calls per run
-CMD_TIMEOUT = 120                   # seconds per run_command
-MAX_OUT = 5000                      # chars of stdout/stderr kept (same as harness)
-MAX_TOKENS = 16384
-GRADE_WITH_GOLD = False             # True = grade the gold patch instead (sanity check, model not used)
+REPO, VENV, WORK = cfg.REPO, cfg.VENV, cfg.WORK
 
-DATA_DIR = Path(os.environ.get("TASK_DATA_DIR", ROOT / "data"))
-WORK = Path(os.environ.get("FAST_WORK", ROOT / "build" / "fast" / TASK))
-REPO = WORK / "repo"
-VENV = WORK / ".venv"
-WHEELS = os.environ.get("FAST_WHEELS")       # offline wheel dir for the test env (None = use uv + PyPI)
+
+def sh(cmd, cwd=REPO, timeout=600):
+    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
 
 # %% System prompt (edit here, re-run this cell + Agent cells)
 # Generic rules only. No task hints. Later copy to submission/prompts/system.md.
@@ -52,53 +38,18 @@ Work in this order:
 
 Use tools for every step. Keep tool output short (use grep, head, -q flags)."""
 
-# %% Load task
-tasks = pd.read_json(DATA_DIR / "tasks.jsonl", lines=True)
-row = tasks.set_index("instance_id").loc[TASK]
-print(TASK, row.repo, row.base_commit)
-print(row.problem_statement[:500])
 
-
-# %% Workspace: fresh repo copy (re-run before a new agent run)
-def sh(cmd, cwd=REPO, timeout=600):
-    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-
-
-shutil.rmtree(REPO, ignore_errors=True)
-REPO.mkdir(parents=True)
-with tarfile.open(DATA_DIR / "snapshots" / f"{TASK}.tgz") as tf:
-    tf.extractall(REPO, filter="data")
-r = sh("git add -A && git -c user.name=dev -c user.email=dev@local commit -qm baseline --allow-empty "
-       "&& git tag -f baseline")
-assert r.returncode == 0, r.stderr
-
-# %% Test env (one-time per task)
-if not (VENV / "bin" / "python").exists():
-    print("creating test env (first run only)...")
-    if WHEELS:                                     # offline (Kaggle): only the competition wheels
-        r = sh(f"{sys.executable} -m venv {VENV} && {VENV}/bin/pip install -q --no-index --find-links {WHEELS} "
-               f"-e {REPO} pytest httpx 'anyio<4.15'", cwd=WORK)
-    else:
-        r = sh(f"uv venv -q --python 3.12 {VENV} && "
-               f"uv pip install -q --python {VENV}/bin/python -e {REPO} pytest dirty-equals inline-snapshot httpx "
-               f"python-multipart orjson typer "
-               f"'anyio<4.15'", cwd=WORK)
-    assert r.returncode == 0, r.stderr
-print("repo:", REPO)
-print("env: ", VENV)
-
-
-# %% Tools (same names/args as harness tools)
-def cut(s):
-    return s if len(s) <= MAX_OUT else s[:MAX_OUT] + f"\n... [truncated {len(s) - MAX_OUT} chars]"
+# %% Tools (same names, args and limits as the harness tools)
+def cut(s, limit=cfg.MAX_OUT):
+    return s if len(s) <= limit else s[:limit] + f"\n... [truncated {len(s) - limit} chars]"
 
 
 def ok(**kw):
     return json.dumps({"status": "ok", **kw})
 
 
-def err(kind, msg):
-    return json.dumps({"status": "error", "error_type": kind, "error_message": msg})
+def err(kind, msg, **details):
+    return json.dumps({"status": "error", "error_type": kind, "error_message": msg, **details})
 
 
 def resolve(filepath):
@@ -109,17 +60,15 @@ def resolve(filepath):
 
 
 def run_command(command):
-    env_path = f"{VENV}/bin:" + os.environ["PATH"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith(cfg.SECRET_PREFIXES)}
+    env.update(PATH=f"{VENV}/bin:" + env["PATH"], VIRTUAL_ENV=str(VENV))
     try:
         r = subprocess.run(["bash", "-c", command], cwd=REPO, capture_output=True, text=True,
-                           timeout=CMD_TIMEOUT, env={**os.environ, "PATH": env_path,
-                                                     "VIRTUAL_ENV": str(VENV)})
+                           timeout=cfg.CMD_TIMEOUT, env=env)
     except subprocess.TimeoutExpired:
-        return err("TimeoutExceeded", f"command timed out after {CMD_TIMEOUT}s")
+        return err("TimeoutExceeded", f"command timed out after {cfg.CMD_TIMEOUT}s")
     out = dict(stdout=cut(r.stdout), stderr=cut(r.stderr), exit_code=r.returncode)
-    return ok(**out) if r.returncode == 0 else json.dumps(
-        {"status": "error", "error_type": "CommandError", "error_message": f"exit code {r.returncode}",
-         "details": out})
+    return ok(**out) if r.returncode == 0 else err("CommandError", f"exit code {r.returncode}", details=out)
 
 
 def read_file(filepath, start_line=None, end_line=None):
@@ -127,9 +76,11 @@ def read_file(filepath, start_line=None, end_line=None):
     if not p.is_file():
         return err("FileNotFound", filepath)
     lines = p.read_text(errors="replace").splitlines()
-    s, e = (start_line or 1), (end_line or len(lines))
-    body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(max(s, 1), min(e, len(lines)) + 1))
-    return ok(filepath=filepath, total_lines=len(lines), content=cut(body))
+    s = max(start_line or 1, 1)
+    e = min(end_line or len(lines), len(lines), s + cfg.MAX_FILE_LINES - 1)   # max 150 lines per call
+    body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(s, e + 1))
+    return ok(filepath=filepath, total_lines=len(lines), start_line=s, end_line=e,
+              content=cut(body, cfg.MAX_FILE_CHARS))
 
 
 def edit_file(filepath, old_string, new_string, allow_multiple=False):
@@ -154,8 +105,7 @@ def write_file(filepath, content):
 
 
 def submit_patch():
-    sh("git add -N .")
-    return ok(patch=cut(sh("git diff baseline").stdout))
+    return ok(patch=cut(git_patch()))
 
 
 TOOLS = {f.__name__: f for f in [run_command, read_file, edit_file, write_file, submit_patch]}
@@ -169,7 +119,7 @@ def schema(name, desc, props, required):
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 TOOL_SCHEMAS = [
     schema("run_command", "Run a bash command in the repository root.", {"command": S}, ["command"]),
-    schema("read_file", "Read a file with line numbers. Optional 1-based line range.",
+    schema("read_file", f"Read a file with line numbers (max {cfg.MAX_FILE_LINES} lines). Optional 1-based range.",
            {"filepath": S, "start_line": I, "end_line": I}, ["filepath"]),
     schema("edit_file", "Replace old_string with new_string in a file. old_string must match exactly once.",
            {"filepath": S, "old_string": S, "new_string": S, "allow_multiple": B},
@@ -178,69 +128,246 @@ TOOL_SCHEMAS = [
     schema("submit_patch", "Submit your changes. Call once when the fix is done and tested.", {}, []),
 ]
 
-# %% Agent: new conversation + client (re-run to restart the agent)
-messages = [
-    {"role": "system", "content": SYSTEM},
-    {"role": "user", "content": f"Fix this issue in the repository.\n\n<issue>\n{row.problem_statement}\n</issue>"},
-]
-if not GRADE_WITH_GOLD:
-    client = OpenAI(base_url=URL, api_key=API_KEY, max_retries=RETRIES)
-    MODEL = MODEL or client.models.list().data[0].id
-    print("llm:", URL, "model:", MODEL)
-    steps, idle, done = 0, 0, False
 
-# %% Agent loop (re-run to continue after a stop; raise MAX_STEPS first)
-if not GRADE_WITH_GOLD:
-    idle = 0
-    while steps < MAX_STEPS and idle < 3 and not done:
-        resp = client.chat.completions.create(model=MODEL, messages=messages, tools=TOOL_SCHEMAS,
-                                              max_tokens=MAX_TOKENS, **EXTRA)
-        msg = resp.choices[0].message
+def source(f):
+    try:
+        return inspect.getsource(f)
+    except (OSError, TypeError):    # no source file (e.g. exec'd code): fall back to the name
+        return f.__name__
+
+
+# Prompt = SYSTEM text. Tools = what the model sees (schemas) + what the tools do (code, limits)
+VERSIONS = {"workflow": cfg.WORKFLOW_VERSION, "prompt": cfg.short_hash(SYSTEM),
+            "tools": cfg.short_hash(TOOL_SCHEMAS, [source(f) for f in TOOLS.values()], cfg.MAX_OUT,
+                                    cfg.CMD_TIMEOUT, cfg.MAX_FILE_LINES, cfg.MAX_FILE_CHARS)}
+print("versions:", VERSIONS)
+
+
+# %% Task + workspace
+def load_task(task):
+    return pd.read_json(cfg.DATA_DIR / "tasks.jsonl", lines=True).set_index("instance_id").loc[task]
+
+
+def reset_repo(task):
+    """Fresh repo copy from the snapshot, committed and tagged `baseline` (patch = diff against it)."""
+    shutil.rmtree(REPO, ignore_errors=True)
+    REPO.mkdir(parents=True)
+    with tarfile.open(cfg.DATA_DIR / "snapshots" / f"{task}.tgz") as tf:
+        tf.extractall(REPO, filter="data")
+    r = sh("git add -A && git -c user.name=dev -c user.email=dev@local commit -qm baseline --allow-empty "
+           "&& git tag -f baseline")
+    assert r.returncode == 0, r.stderr
+
+
+def ensure_test_env():
+    """Venv with the repo + test deps. Built once per task, reused after."""
+    if (VENV / "bin" / "python").exists():
+        return
+    print("creating test env (first run only)...")
+    if cfg.WHEELS:                                 # offline (Kaggle): only the competition wheels
+        cmd = (f"{sys.executable} -m venv {VENV} && {VENV}/bin/pip install -q --no-index "
+               f"--find-links {cfg.WHEELS} -e {REPO} pytest httpx 'anyio<4.15'")
+    else:
+        cmd = (f"uv venv -q --python 3.12 {VENV} && uv pip install -q --python {VENV}/bin/python -e {REPO} "
+               f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15'")
+    r = sh(cmd, cwd=WORK)
+    assert r.returncode == 0, r.stderr
+
+
+def git_patch():
+    sh("git add -N .")                             # include new files in the diff
+    return sh("git diff baseline").stdout
+
+
+def grade(row):
+    """Dev only: apply hidden tests, run them, revert them. Never shown to the model."""
+    (WORK / "test.patch").write_text(row.test_patch.rstrip("\n") + "\n")  # git apply needs final newline
+    test_files = sorted({ln[6:] for ln in row.test_patch.splitlines() if ln.startswith("+++ b/")})
+    r = sh("git apply ../test.patch")
+    assert r.returncode == 0, r.stderr
+    r = sh(f"{VENV}/bin/python -m pytest -q -p no:cacheprovider " + " ".join(test_files))
+    sh("git checkout -- " + " ".join(test_files))
+    passed = r.returncode == 0
+    (WORK / "grade.txt").write_text(f"{'✅ PASS' if passed else '❌ FAIL'}\n\n{r.stdout}\n{r.stderr}")
+    return passed, r.stdout + r.stderr, test_files
+
+
+# %% Agent
+@dataclass
+class Agent:
+    client: OpenAI
+    model: str
+    run: Run
+    messages: list
+    steps: int = 0
+    turns: int = 0
+    nudges: int = 0
+    done: bool = False
+    started: float = 0.0
+
+    def call_llm(self):
+        """One model turn = one Langfuse generation (input messages, thinking, tool calls, tokens, cost)."""
+        self.turns += 1
+        gen = self.run.child(name="choose-next-action", as_type="generation", model=self.model,
+                             input=self.messages[:], model_parameters={"max_tokens": cfg.MAX_TOKENS, **cfg.EXTRA},
+                             metadata={"turn": self.turns, "steps_so_far": self.steps, "tools": list(TOOLS)})
+        t0 = time.time()
+        try:
+            resp = self.client.chat.completions.create(model=self.model, messages=self.messages,
+                                                       tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.EXTRA)
+        except Exception as e:
+            gen.update(level="ERROR", status_message=f"{type(e).__name__}: {e}").end()
+            self.run.log("llm_error", turn=self.turns, error=f"{type(e).__name__}: {e}")
+            raise
+        msg, finish = resp.choices[0].message, resp.choices[0].finish_reason
         think = getattr(msg, "reasoning_content", None) or getattr(msg, "reasoning", None)
+        tool_calls = [c.model_dump() for c in msg.tool_calls or []]
+        usage = usage_of(resp)
+        near_full = usage.get("input", 0) > 0.9 * cfg.CONTEXT_LIMIT
+        gen.update(output={"role": "assistant", "content": msg.content or "", "reasoning": think,
+                           "tool_calls": tool_calls},
+                   usage_details=usage, cost_details=cost_of(usage), metadata={"finish_reason": finish},
+                   level="WARNING" if finish == "length" or near_full else None).end()
+        self.run.log("llm_turn", turn=self.turns, seconds=round(time.time() - t0, 2), finish_reason=finish,
+                     usage=usage, reasoning=think, content=msg.content, tool_calls=tool_calls)
         if think:
             print(f"\n💭 {think[:600]}")
         if msg.content:
             print(f"\n🗣  {msg.content[:600]}")
-        calls = msg.tool_calls or []
-        messages.append({"role": "assistant", "content": msg.content or "",
-                         **({"tool_calls": [c.model_dump() for c in calls]} if calls else {})})
-        if not calls:
-            idle += 1
-            messages.append({"role": "user", "content": "Continue. Use a tool, or call submit_patch if done."})
-            continue
-        idle = 0
-        for c in calls:
-            steps += 1
-            try:
-                args = json.loads(c.function.arguments or "{}")
-                result = TOOLS[c.function.name](**args)
-            except Exception as e:                       # bad name/args → tell the model, keep going
-                args, result = c.function.arguments, err(type(e).__name__, str(e))
-            print(f"\n🔧 [{steps}] {c.function.name}({json.dumps(args)[:300]})\n   → {result[:400]}")
-            messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
-            done = done or c.function.name == "submit_patch"
-    print(f"\nstopped: submitted={done} steps={steps} idle_turns={idle}")
-    (WORK / "trace.json").write_text(json.dumps(messages, indent=1))
+        self.messages.append({"role": "assistant", "content": msg.content or "",
+                              **({"tool_calls": tool_calls} if tool_calls else {})})
+        return msg.tool_calls or [], finish
 
-# %% Agent patch
-if GRADE_WITH_GOLD:
+    def nudge(self, finish):
+        """Turn without a tool call: send the harness continuation message for how the turn ended."""
+        self.nudges += 1
+        text = cfg.NUDGE_LENGTH if finish == "length" else cfg.NUDGE_STOP
+        self.run.child(name="nudge-no-tool-call", as_type="event", input=text,
+                       metadata={"turn": self.turns, "nudges": self.nudges, "finish_reason": finish}).end()
+        self.run.log("nudge", turn=self.turns, nudges=self.nudges, content=text)
+        self.messages.append({"role": "user", "content": text})
+
+    def call_tool(self, c):
+        """One tool call = one Langfuse tool observation. Bad name/args → error result, the model keeps going."""
+        self.steps += 1
+        tool = self.run.child(name=c.function.name, as_type="tool",
+                              metadata={"step": self.steps, "turn": self.turns, "tool_call_id": c.id})
+        t0 = time.time()
+        try:
+            args = json.loads(c.function.arguments or "{}")
+            result = TOOLS[c.function.name](**args)
+        except Exception as e:
+            args, result = c.function.arguments, err(type(e).__name__, str(e))
+        res = json.loads(result)
+        failed = res.get("status") == "error"
+        tool.update(input=args, output=res, level="ERROR" if failed else None,
+                    status_message=res.get("error_message") if failed else None).end()
+        self.run.log("tool", step=self.steps, turn=self.turns, name=c.function.name, args=args, result=res,
+                     seconds=round(time.time() - t0, 2))
+        print(f"\n🔧 [{self.steps}] {c.function.name}({json.dumps(args)[:300]})\n   → {result[:400]}")
+        self.messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
+        self.done = self.done or c.function.name == "submit_patch"
+
+    def out_of_budget(self):
+        """First harness budget that is used up, or None."""
+        minutes = (time.time() - self.started) / 60
+        return ("max_tool_calls" if self.steps >= cfg.MAX_TOOL_CALLS else
+                "max_turns" if self.turns >= cfg.MAX_TURNS else
+                "max_time" if minutes >= cfg.MAX_TIME_MIN else
+                "max_nudges" if self.nudges >= cfg.MAX_NUDGES else None)
+
+    def loop(self):
+        """Run until submit_patch or a budget runs out. Re-call to continue (budgets keep counting)."""
+        self.started = self.started or time.time()
+        self.nudges = 0
+        with self.run.context():
+            while not self.done and not self.out_of_budget():
+                calls, finish = self.call_llm()
+                if not calls:
+                    self.nudge(finish)
+                    continue
+                self.nudges = 0
+                for c in calls:
+                    self.call_tool(c)
+        stop = dict(submitted=self.done, steps=self.steps, turns=self.turns, nudges=self.nudges,
+                    minutes=round((time.time() - self.started) / 60, 1),
+                    reason="submitted" if self.done else self.out_of_budget())
+        self.run.log("stop", **stop)
+        self.run.root.update(metadata={"stop": stop})
+        (WORK / "trace.json").write_text(json.dumps(self.messages, indent=1))
+        self.run.save()
+        print(f"\nstopped: {stop}")
+        return stop
+
+
+def start_agent(row):
+    """New conversation + Langfuse trace. Logs everything the model starts with: config, prompt, tools, issue."""
+    client = OpenAI(base_url=cfg.URL, api_key=cfg.API_KEY, max_retries=cfg.RETRIES)
+    model = cfg.MODEL or client.models.list().data[0].id
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": f"Fix this issue in the repository.\n\n<issue>\n{row.problem_statement}\n</issue>"},
+    ]
+    config = dict(task=cfg.TASK, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
+                  max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
+                  max_tokens=cfg.MAX_TOKENS, cmd_timeout=cfg.CMD_TIMEOUT, max_out=cfg.MAX_OUT, extra=cfg.EXTRA,
+                  versions=VERSIONS)
+    run = Run(cfg.TASK, VERSIONS).start(row.problem_statement, metadata={   # tools keyed by name: SDK drops lists
+        **config, "system_prompt": SYSTEM, "tools": {t["function"]["name"]: t["function"] for t in TOOL_SCHEMAS}})
+    run.log("config", **config)
+    run.log("system_prompt", content=SYSTEM)
+    run.log("tools", schemas=TOOL_SCHEMAS)
+    run.log("user", content=messages[1]["content"])
+    print("llm:", cfg.URL, "model:", model, "\ntrace:", run.url)
+    return Agent(client, model, run, messages)
+
+
+# %% Load task + fresh workspace (re-run before a new agent run)
+row = load_task(cfg.TASK)
+print(cfg.TASK, row.repo, row.base_commit, "\n", row.problem_statement[:500])
+reset_repo(cfg.TASK)
+ensure_test_env()
+
+# %% Agent: new conversation + trace (re-run to restart the agent)
+agent = None if cfg.GRADE_WITH_GOLD else start_agent(row)
+
+# %% Agent loop (re-run to continue after a stop)
+if agent:
+    agent.loop()
+
+# %% Patch
+if cfg.GRADE_WITH_GOLD:
     (WORK / "gold.patch").write_text(row.patch.rstrip("\n") + "\n")
     print(sh("git apply ../gold.patch").stderr or "gold patch applied")
-sh("git add -N .")
-patch = sh("git diff baseline").stdout
+patch = git_patch()
 (WORK / "patch.diff").write_text(patch)
 print(patch or "(empty patch)")
 
-# %% Grade (dev only: hidden tests, never sent to the model)
-(WORK / "test.patch").write_text(row.test_patch.rstrip("\n") + "\n")  # git apply needs final newline
-test_files = sorted({ln[6:] for ln in row.test_patch.splitlines() if ln.startswith("+++ b/")})
-r = sh("git apply ../test.patch")
-assert r.returncode == 0, r.stderr
-r = sh(f"{VENV}/bin/python -m pytest -q -p no:cacheprovider " + " ".join(test_files))
-print(r.stdout[-3000:], r.stderr[-1000:])
-verdict = "✅ PASS" if r.returncode == 0 else "❌ FAIL"
-print(verdict)
-(WORK / "grade.txt").write_text(f"{verdict}\n\n{r.stdout}\n{r.stderr}")
-sh("git checkout -- " + " ".join(test_files))
+# %% Grade, close the trace, cost
+passed, test_out, test_files = grade(row)
+print(test_out[-3000:], "\n✅ PASS" if passed else "\n❌ FAIL")
+if agent:
+    run = agent.run
+    run.log("patch", chars=len(patch), diff=patch)
+    run.log("grade", passed=passed, test_files=test_files, pytest_tail=test_out[-3000:])
+    tokens = token_summary(run.events)
+    tests = pytest_counts(test_out)
+    run.log("tokens", **tokens)
+    run.finish(patch or "(empty patch)", comment=test_out[-500:], scores={
+        "hidden-tests-pass": passed,                          # BOOLEAN: all hidden tests green
+        "tests-passed": tests["passed"],                      # NUMERIC: counts from the pytest summary
+        "tests-failed": tests["failed"] + tests["errors"],    # errors = collection/import failures
+        "steps-taken": agent.steps,                           # tool calls
+        "llm-turns": agent.turns,
+        "minutes": round((time.time() - agent.started) / 60, 1),
+        "peak-context-ratio": tokens["peak_vs_context"],      # > 1.0 = would overflow 32k on Kaggle
+    })
+    print("tokens:", tokens, "\ntests:", tests)
+    print("langfuse:", fetch_trace_cost(run.root.trace_id, agent.turns), "\ntrace:", run.url)
+
+# %% Run log: one row per event (full data in WORK/run_log.json)
+if agent:
+    print(pd.DataFrame([{k: e.get(k) for k in ("kind", "turn", "step", "name", "seconds", "usage")}
+                        for e in agent.run.events]).to_string())
 
 # %%

@@ -11,9 +11,26 @@ KERNEL="$USER_NAME/$SLUG"
 BUILD="$ROOT/build/kaggle/fast_loop"
 OUT="$ROOT/results/kaggle/$TASK/$(date +%Y%m%d_%H%M%S)"
 
-# 1. One script = Kaggle header + our loop (unchanged)
+# 1. One script = Kaggle header + embedded gemma_agent loop modules + our loop (unchanged)
 rm -rf "$BUILD" && mkdir -p "$BUILD"
-sed "s/__TASK__/$TASK/" "$ROOT/kaggle/fast_loop/header.py" > "$BUILD/fast_loop.py"
+sed "s/__TASK__/$TASK/" "$ROOT/scripts/kaggle_fast_loop_header.py" > "$BUILD/fast_loop.py"
+python3 - "$ROOT/src/gemma_agent" >> "$BUILD/fast_loop.py" <<'EOF'
+import base64, pathlib, sys
+src = pathlib.Path(sys.argv[1])
+mods = {f"gemma_agent.{n}": base64.b64encode((src / f"{n}.py").read_bytes()).decode()
+        for n in ("loop_config", "loop_tracing")}          # import order: tracing needs config
+print(f"""
+# ───── embedded src/gemma_agent loop modules (kernel = one file; no repo checkout on Kaggle) ─────
+import base64 as _b64, types as _types
+_pkg = sys.modules.setdefault("gemma_agent", _types.ModuleType("gemma_agent"))
+_pkg.__path__ = []
+for _name, _code in {mods!r}.items():
+    _mod = _types.ModuleType(_name)
+    sys.modules[_name] = _mod
+    setattr(_pkg, _name.split(".")[1], _mod)
+    exec(compile(_b64.b64decode(_code), _name, "exec"), _mod.__dict__)
+""")
+EOF
 cat "$ROOT/notebooks/03-fast-loop.py" >> "$BUILD/fast_loop.py"
 
 cat > "$BUILD/kernel-metadata.json" <<EOF

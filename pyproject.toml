@@ -11,6 +11,7 @@ dependencies = [
     "pyyaml",
     "ipython",
     "openai>=3.28.0",
+    "langfuse>=4.17.0",
 ]
 
 [project.optional-dependencies]
