@@ -21,16 +21,17 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 │   ├── eval_config.yaml     #   per-task budgets
 │   ├── prompts/             #   harness_rules.md = mandatory agent rules
 │   ├── configs/ sub_agents/ adapters/
-├── src/gemma_agent/         # local Python tooling (EDA, task cards, tool checks) — editable install
+├── src/gemma_agent/         # local Python tooling (EDA, task cards, tool checks, fast-loop config/tracing) — editable install
 ├── tests/                   # unit tests for src/
-├── notebooks/               # 01-local-starter.ipynb (uses src/ via %autoreload)
-├── scripts/                 # check / build / serve llama.cpp / local eval
+├── notebooks/               # 01-local-starter.ipynb, 02-scratch.py (EDA), 03-fast-loop.py (fast dev loop)
+├── scripts/                 # check / build / serve llama.cpp / local eval / Kaggle fast loop (+ its header)
 ├── configs/                 # local-only configs (local_models.yaml → llama.cpp)
-├── docs/tasks/              # per-task notes (fastapi_15661.md)
+├── docs/tasks/              # per-task notes (fastapi_15661.md, fastapi_14786.md)
+├── docs/diagrams/           # architecture diagrams (reference-agents.html)
 ├── reference/               # OTHER people's Kaggle notebooks — read-only, never copy
 ├── CLAUDE.md                # mandatory repo rules
 ├── Makefile  pyproject.toml  .env.example
-└── data/ harness_wheels/ build/ results/   # gitignored
+└── data/ harness_wheels/ build/ results/   # gitignored (build/fast/<task>/ = fast-loop work dirs)
 ```
 
 ## Setup

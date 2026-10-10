@@ -17,3 +17,7 @@ __pycache__/
 # model weights (large)
 *.safetensors
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.archify/
+.qodo/
