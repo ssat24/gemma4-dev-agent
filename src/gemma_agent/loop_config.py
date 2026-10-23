@@ -28,9 +28,15 @@ WORKFLOW_VERSION = "fast-loop-3.0"  # bump by hand when loop, grading or tracing
 # --- Model / backend
 TASK = os.environ.get("TASK", "fastapi_14786")
 ON_KAGGLE = bool(os.environ.get("LLM_URL"))  # set by scripts/kaggle_fast_loop_header.py (vLLM, competition model)
-URL = os.environ.get("LLM_URL") or "https://ollama.com/v1"
-API_KEY = "EMPTY" if ON_KAGGLE else os.environ["OLLAMA_API_KEY"]
-MODEL = os.environ.get("LLM_MODEL") or (None if ON_KAGGLE else "gemma4:31b")  # None = first model listed
+# BACKEND=cloud: big model on Ollama Cloud (default). BACKEND=local: small model on local ollama (fast, free, weaker)
+BACKENDS = {"cloud": ("https://ollama.com/v1", "gemma4:31b"),
+            "local": ("http://localhost:11434/v1", "gemma4-e4b-32k"),       # scripts/setup_local_ollama.sh: e4b + 32k ctx
+            "local-e2b": ("http://localhost:11434/v1", "gemma4-e2b-32k")}   # setup_local_ollama.sh gemma4:e2b gemma4-e2b-32k
+# Small Model Prize (docs/small_model_prize.md): local/local-e2b = the E4B/E2B small track, cloud = the 31B main track
+BACKEND = "kaggle" if ON_KAGGLE else os.environ.get("BACKEND", "cloud")
+URL = os.environ.get("LLM_URL") or BACKENDS[BACKEND][0]
+API_KEY = ("EMPTY" if ON_KAGGLE else "ollama" if BACKEND.startswith("local") else os.environ["OLLAMA_API_KEY"])
+MODEL = os.environ.get("LLM_MODEL") or (None if ON_KAGGLE else BACKENDS[BACKEND][1])  # None = first model listed
 EXTRA = {} if ON_KAGGLE else {"reasoning_effort": "high"}  # Ollama: thinking on (vLLM: chat template does it)
 
 # --- Generation (harness GenerationConstraints)
@@ -54,7 +60,12 @@ MAX_FILE_CHARS = 10000      # chars per read_file call. Fixed
 PRICE_PER_M = {"input": float(os.environ.get("PRICE_IN_PER_M", 0)),     # USD per 1M input tokens
                "output": float(os.environ.get("PRICE_OUT_PER_M", 0))}  # USD per 1M output tokens
 
-GRADE_WITH_GOLD = False     # True = grade the gold patch instead (sanity check, model not used)
+# Task difficulty easy|medium|hard (research/tasks/difficulty.csv, analysis only: never shown to the model)
+DIFFICULTY_FILE = ROOT / "research" / "tasks" / "difficulty.csv"
+DIFFICULTY = next((ln.split(",")[2] for ln in (DIFFICULTY_FILE.read_text().splitlines() if DIFFICULTY_FILE.exists() else [])
+                   if ln.startswith(TASK + ",")), "unknown")
+
+GRADE_WITH_GOLD = os.environ.get("GOLD") == "1"  # True = grade the gold patch instead (sanity check, model not used)
 
 # --- Paths
 DATA_DIR = Path(os.environ.get("TASK_DATA_DIR", ROOT / "data"))

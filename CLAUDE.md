@@ -4,6 +4,7 @@ Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the
 
 ## 1. Submission rules (checked by `scripts/check_submission.sh`)
 - Declarative only: YAML + `.md/.txt` prompts + `.json/.safetensors` adapters. No Python entrypoints.
+  `.py` allowed ONLY as ADK skill scripts: `submission/skills/<name>/scripts/*.py` (run in the sandbox via `run_skill_script`).
 - Exactly one root config: `submission/agent.yaml`.
 - Every agent uses model `gemma-4-31b-it-qat-w4a16-ct`. One base model only. LoRA via `adapter:` (rank ≤ 128, ≤ 8 adapters).
 - `max_output_tokens` and `thinking_budget` ≤ 32768. Default target: `thinking_budget: 4096`, `max_output_tokens: 16384`.
@@ -18,6 +19,8 @@ Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the
 - Build only with `scripts/build_submission.sh` (it runs `check_submission.sh` first and aborts on failure).
 - Before any submit: run local eval on at least the target task, read `results/*/logs/` and `test_outputs/`.
 - One task at a time. Current focus: `fastapi_15661` (notes: `docs/tasks/fastapi_15661.md`).
+- Second track: Small Model Prize ($10k, E2B/E4B base model). Notes + checklist: `docs/small_model_prize.md`.
+  Until the allowed small alias is confirmed on Kaggle, `submission/` stays on the 31B model.
 - Never put gold patches or hidden test content into prompts (no task leakage). Rules must be generic.
 
 ## 3. Repo safety

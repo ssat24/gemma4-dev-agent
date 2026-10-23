@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, OpenAI
 
 from gemma_agent import loop_config as cfg
 from gemma_agent.loop_tracing import Run, cost_of, fetch_trace_cost, pytest_counts, token_summary, usage_of
@@ -130,11 +130,31 @@ def write_file(filepath, content):
     return ok(filepath=filepath, size=len(content))
 
 
+def run_skill_script(skill_name, file_path, args=None, short_options=None, positional_args=None):
+    """ADK SkillToolset run_skill_script: skill scripts run next to the repo (harness: inside Container A)."""
+    script = cfg.ROOT / "submission" / "skills" / skill_name / ("" if file_path.startswith("scripts/") else "scripts") / file_path
+    if not script.is_file():
+        return err("SkillScriptError", f"script not found: {skill_name}/{file_path}")
+    argv = [str(v) for v in args] if isinstance(args, list) else \
+        [x for k, v in (args or {}).items() for x in (f"--{k}", str(v))] + \
+        [x for k, v in (short_options or {}).items() for x in (f"-{k}", str(v))] + \
+        (["--", *map(str, positional_args)] if positional_args else [])
+    env = {k: v for k, v in os.environ.items() if not k.startswith(cfg.SECRET_PREFIXES)}
+    env.update(REPO_AST_ROOT=str(REPO), REPO_AST_CACHE=str(WORK / "repo_ast_cache.json"))
+    try:
+        r = subprocess.run([sys.executable, "-I", str(script), *argv], cwd=WORK, capture_output=True, text=True,
+                           timeout=cfg.CMD_TIMEOUT, env=env)
+    except subprocess.TimeoutExpired:
+        return err("TimeoutExceeded", f"script timed out after {cfg.CMD_TIMEOUT}s")
+    return ok(stdout=cut(r.stdout), stderr=cut(r.stderr)) if r.returncode == 0 else \
+        err("SkillScriptError", f"exit code {r.returncode}", details=dict(stdout=cut(r.stdout), stderr=cut(r.stderr)))
+
+
 def submit_patch():
     return ok(patch=cut(git_patch()))
 
 
-TOOLS = {f.__name__: f for f in [run_command, read_file, edit_file, write_file, submit_patch]}
+TOOLS = {f.__name__: f for f in [run_command, read_file, edit_file, write_file, run_skill_script, submit_patch]}
 
 
 def schema(name, desc, props, required):
@@ -151,6 +171,11 @@ TOOL_SCHEMAS = [
            {"filepath": S, "old_string": S, "new_string": S, "allow_multiple": B},
            ["filepath", "old_string", "new_string"]),
     schema("write_file", "Create or overwrite a file.", {"filepath": S, "content": S}, ["filepath", "content"]),
+    schema("run_skill_script", "Run a script from a skill's scripts/ directory.",
+           {"skill_name": S, "file_path": S,
+            "args": {"anyOf": [{"type": "object"}, {"type": "array", "items": S}]},
+            "short_options": {"type": "object"}, "positional_args": {"type": "array", "items": S}},
+           ["skill_name", "file_path"]),
     schema("submit_patch", "Submit your changes. Call once when the fix is done and tested.", {}, []),
 ]
 
@@ -195,7 +220,10 @@ def ensure_test_env():
                f"--find-links {cfg.WHEELS} -e {REPO} pytest httpx 'anyio<4.15'")
     else:
         cmd = (f"uv venv -q --python 3.12 {VENV} && uv pip install -q --python {VENV}/bin/python -e {REPO} "
-               f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15'")
+               f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
+               f"'pygments==2.20.0'")                # rich render tests: 2.21 changes colors (harness wheels have 2.20)
+        if (REPO / "requirements-dev.txt").exists():  # e.g. requests: pytest-httpbin, trustme
+            cmd += f" && cd {REPO} && uv pip install -q --python {VENV}/bin/python -r requirements-dev.txt"  # `-e .` = repo
     r = sh(cmd, cwd=WORK)
     assert r.returncode == 0, r.stderr
 
@@ -212,7 +240,7 @@ def grade(row):
     r = sh("git apply ../test.patch")
     assert r.returncode == 0, r.stderr
     r = sh(f"{VENV}/bin/python -m pytest -q -p no:cacheprovider " + " ".join(test_files))
-    sh("git checkout -- " + " ".join(test_files))
+    sh("git apply -R ../test.patch")                # also removes test files the patch added
     passed = r.returncode == 0
     (WORK / "grade.txt").write_text(f"{'✅ PASS' if passed else '❌ FAIL'}\n\n{r.stdout}\n{r.stderr}")
     return passed, r.stdout + r.stderr, test_files
@@ -239,8 +267,16 @@ class Agent:
                              metadata={"turn": self.turns, "steps_so_far": self.steps, "tools": list(TOOLS)})
         t0 = time.time()
         try:
-            resp = self.client.chat.completions.create(model=self.model, messages=self.messages,
-                                                       tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.EXTRA)
+            for wait in (30, 60, 120, 0):                   # outages outlast the SDK's short retries
+                try:
+                    resp = self.client.chat.completions.create(model=self.model, messages=self.messages,
+                                                               tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.EXTRA)
+                    break
+                except (APIConnectionError, APITimeoutError) as e:
+                    if not wait:
+                        raise
+                    print(f"⚠️ {type(e).__name__}, retry in {wait}s")
+                    time.sleep(wait)
         except Exception as e:
             gen.update(level="ERROR", status_message=f"{type(e).__name__}: {e}").end()
             self.run.log("llm_error", turn=self.turns, error=f"{type(e).__name__}: {e}")
@@ -334,7 +370,7 @@ def start_agent(row):
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": task_prompt(row)},
     ]
-    config = dict(task=cfg.TASK, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
+    config = dict(task=cfg.TASK, difficulty=cfg.DIFFICULTY, backend=cfg.BACKEND, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
                   max_tokens=cfg.MAX_TOKENS, cmd_timeout=cfg.CMD_TIMEOUT, max_out=cfg.MAX_OUT, extra=cfg.EXTRA,
                   versions=VERSIONS)

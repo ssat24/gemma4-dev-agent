@@ -1,4 +1,4 @@
-# Root agent. Single LlmAgent, no adapter, no sub-agents (same setup as notebooks/03-fast-loop.py).
+# Root agent. Single LlmAgent + repo-ast skill (run_skill_script), no adapter, no sub-agents (same setup as notebooks/03-fast-loop.py).
 name: swe_agent
 model: gemma-4-31b-it-qat-w4a16-ct
 instruction: !include prompts/harness_rules.md
@@ -12,4 +12,6 @@ tools:
   - search_similar_code
   - get_code_neighbors
   - get_code_subgraph
+skills:
+  - skills/repo-ast
 generate_content_config: !include configs/sampling.yaml

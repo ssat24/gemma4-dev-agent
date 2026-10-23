@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # Zip submission/ into build/submission.zip (files at zip root).
+# TRACK=small [SMALL_MODEL=gemma-4-e2b-it-qat-w4a16-ct]: copy submission/ to build/submission_small/,
+#   swap every model: line to the small model (default E4B), zip to build/submission_small.zip.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TRACK="${TRACK:-main}"
 "$ROOT/scripts/sync_prompt.sh"
-"$ROOT/scripts/check_submission.sh"
 mkdir -p "$ROOT/build"
-rm -f "$ROOT/build/submission.zip"
-cd "$ROOT/submission"
-zip -r "$ROOT/build/submission.zip" . -x '*.gitkeep' -x '*.DS_Store'
-unzip -l "$ROOT/build/submission.zip"
+if [ "$TRACK" = small ]; then
+  SUB="$ROOT/build/submission_small"; ZIP="$ROOT/build/submission_small.zip"
+  rm -rf "$SUB"; cp -R "$ROOT/submission" "$SUB"
+  find "$SUB" \( -name '*.yaml' -o -name '*.yml' \) -exec \
+    sed -i '' -E "s/^([[:space:]]*model:[[:space:]]*).*/\1${SMALL_MODEL:-gemma-4-e4b-it-qat-w4a16-ct}/" {} +
+else
+  SUB="$ROOT/submission"; ZIP="$ROOT/build/submission.zip"
+fi
+SUB="$SUB" TRACK="$TRACK" "$ROOT/scripts/check_submission.sh"
+rm -f "$ZIP"
+cd "$SUB"
+zip -r "$ZIP" . -x '*.gitkeep' -x '*.DS_Store'
+unzip -l "$ZIP"

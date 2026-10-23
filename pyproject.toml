@@ -16,6 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+research = [
+    "dspy>=3.4.0",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

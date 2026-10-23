@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Enforce harness submission rules. Fails (exit 1) on any violation.
+# TRACK=main (default): 31B only. TRACK=small: E4B/E2B only (Small Model Prize). SUB=<dir> checks another bundle.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SUB="$ROOT/submission"
+SUB="${SUB:-$ROOT/submission}"
+case "${TRACK:-main}" in
+  main)  ALLOWED="gemma-4-31b-it-qat-w4a16-ct" ;;
+  small) ALLOWED="gemma-4-e4b-it-qat-w4a16-ct gemma-4-e2b-it-qat-w4a16-ct" ;;
+  *) echo "FAIL: TRACK must be main or small"; exit 1 ;;
+esac
 fail=0
 err() { echo "FAIL: $*"; fail=1; }
 
@@ -19,15 +25,20 @@ bad=$(find "$SUB" -type f ! -name '.gitkeep' ! -name '.DS_Store' \
   ! -name '*.py' ! -name '*.json' ! -name '*.safetensors')
 [ -z "$bad" ] || err "bad file types: $bad"
 
+# 3b. .py only as ADK skill scripts (skills/<name>/scripts/*.py)
+badpy=$(find "$SUB" -name '*.py' | grep -vE "^$SUB/skills/[^/]+/scripts/[^/]+\.py$")
+[ -z "$badpy" ] || err ".py allowed only in skills/<name>/scripts/: $badpy"
+
 # 4. size < 3 GiB
 size=$(du -sk "$SUB" | cut -f1)
 [ "$size" -lt 3145728 ] || err "submission is ${size} KiB, must be < 3 GiB"
 
-# 5. single model, the competition one
+# 5. single model, one of the track's allowed ones
 models=$(grep -rhE '^\s*model:' "$SUB" --include='*.yaml' --include='*.yml' \
   | sed -E 's/.*model:[[:space:]]*//; s/[[:space:]]*$//; s/["'\'']//g; s#^(openai|google|hosted_vllm|custom)/##' | sort -u)
-if [ -n "$models" ] && [ "$models" != "gemma-4-31b-it-qat-w4a16-ct" ]; then
-  err "only model gemma-4-31b-it-qat-w4a16-ct allowed, found: $models"
+[ "$(echo "$models" | grep -c .)" -le 1 ] || err "one base model only, found: $models"
+if [ -n "$models" ] && [[ " $ALLOWED " != *" $models "* ]]; then
+  err "track ${TRACK:-main} allows only: $ALLOWED, found: $models"
 fi
 
 # 6. token limits <= 32768
