@@ -21,3 +21,10 @@ __pycache__/
 .ruff_cache/
 .archify/
 .qodo/
+
+# prompt optimizer outputs (task-specific content)
+research/candidates/
+research/gepa_run*/
+research/opt_log.tsv
+research/confirm.tsv
+research/dspy_gepa_best.json

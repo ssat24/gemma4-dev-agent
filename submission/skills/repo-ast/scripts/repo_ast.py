@@ -5,8 +5,11 @@ Usage: repo_ast.py <command> [arg]
   outline <file>     classes, methods, functions (signature, decorators, line range), constants, imports
   find <name>        where a symbol is defined (exact, then suffix, then substring match)
   show <name>        source of one function/class with line numbers; docstrings and long text collapsed
+  show <file>:<line> the function around that line (.py) or a 40-line window (any text file)
   refs <name>        functions that call / use the name, and files that import it
   tests <file|name>  test files that import the module or use the name
+  grep <regex> [dir] matches in code + text files, each tagged with its function; source first, then tests,
+                     then docs; translated docs hidden
 
 Parsed files are cached in /tmp (keyed by mtime + size), so later calls only re-parse edited files.
 Output is capped below the harness 5000-char limit.
@@ -15,6 +18,7 @@ Output is capped below the harness 5000-char limit.
 import ast
 import json
 import os
+import re
 import sys
 
 ROOT = os.environ.get("REPO_AST_ROOT") or ("/workspace" if os.path.isdir("/workspace") else os.getcwd())
@@ -25,6 +29,18 @@ SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "env", "node_modules", "bui
 
 
 DOC_DIRS = {"docs", "docs_src", "doc", "examples", "example", "benchmarks", "benchmark", "tutorial", "demo"}
+TEXT_EXT = {".py", ".md", ".rst", ".txt", ".toml", ".cfg", ".ini", ".yaml", ".yml", ".json", ".html", ".sh", ".pyi"}
+CHANGELOG = re.compile(r"(change|release|history|news)", re.I)
+LANG_DIR = re.compile(r"^[a-z]{2}(-[a-z]{2,4})?$", re.I)   # docs/ja/, docs/pt-BR/, docs/zh-hant/ ...
+
+
+def is_translation(rel):
+    """docs/<lang>/... for any language except English (needs a sibling 'en' dir)."""
+    parts = rel.split("/")
+    for i, p in enumerate(parts[:-1]):
+        if LANG_DIR.match(p) and p.lower() != "en" and os.path.isdir(os.path.join(ROOT, *parts[:i], "en")):
+            return True
+    return False
 
 
 def is_doc(rel):
@@ -254,7 +270,33 @@ def cmd_find(files, arg):
     out.show()
 
 
+def enclosing(info, line):
+    """Innermost def/method/class of an indexed file that contains the line."""
+    best = None
+    for d in info["defs"]:
+        if d["l"] <= line <= d["e"] and (best is None or d["l"] >= best["l"]):
+            best = d
+    return best
+
+
+def show_window(rel, line, half=20):
+    lines = open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace").read().splitlines()
+    s, e = max(1, line - half), min(len(lines), line + half)
+    out = Out()
+    out.add(f"{rel}:{s}-{e} (of {len(lines)})")
+    for i in range(s, e + 1):
+        out.add(f"{i:>6}  {lines[i - 1][:160]}")
+    out.show(f"use read_file {rel} with start_line/end_line")
+
+
 def cmd_show(files, arg):
+    m = re.match(r"^(.+?):(\d+)$", arg.strip())
+    if m and os.path.isfile(os.path.join(ROOT, m.group(1).removeprefix("/workspace/").removeprefix("./"))):
+        rel, line = m.group(1).removeprefix("/workspace/").removeprefix("./"), int(m.group(2))
+        d = enclosing(files[rel], line) if rel in files else None
+        if d is None or d["e"] - d["l"] > 120:              # module level, non-.py, or a huge class: a window
+            return show_window(rel, line)
+        arg = f"{module_name(rel)}.{d['q']}"
     hits = match_defs(files, arg)
     hits = [h for h in hits if h[1]["k"] != "const"]
     if not hits:
@@ -337,12 +379,71 @@ def cmd_tests(files, arg):
     out.show()
 
 
+def scan(rx, scope):
+    """Files with matching lines, split into 0 source, 1 tests, 2 docs/examples/other text."""
+    groups, hidden = {0: [], 1: [], 2: []}, 0
+    for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, scope)):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.endswith(".egg-info"))
+        for f in sorted(filenames):
+            if os.path.splitext(f)[1] not in TEXT_EXT:
+                continue
+            path = os.path.join(dirpath, f)
+            rel = os.path.relpath(path, ROOT)
+            try:
+                if os.path.getsize(path) > 2_000_000:
+                    continue
+                lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+            except OSError:
+                continue
+            hits = [(i, s) for i, s in enumerate(lines, 1) if rx.search(s)]
+            if not hits:
+                continue
+            if is_translation(rel):
+                hidden += 1
+                continue
+            groups[1 if is_test(rel) else 2 if is_doc(rel) or not f.endswith(".py") else 0].append((rel, hits))
+    return groups, hidden
+
+
+def cmd_grep(files, arg):
+    parts = arg.rsplit(" ", 1)
+    scope = ""
+    if len(parts) == 2 and os.path.isdir(os.path.join(ROOT, parts[1].removeprefix("/workspace/").strip("/"))):
+        arg, scope = parts[0], parts[1].removeprefix("/workspace/").strip("./")
+    try:
+        rx = re.compile(arg)
+    except re.error:
+        rx = re.compile(re.escape(arg))
+    groups, hidden = scan(rx, scope)
+    if not any(groups.values()) and rx.pattern != re.escape(arg):   # "str(exc)" meant literally
+        rx = re.compile(re.escape(arg))
+        groups, hidden = scan(rx, scope)
+    out, total = Out(), sum(len(h) for g in groups.values() for _, h in g)
+    nfiles = sum(len(g) for g in groups.values())
+    out.add(f"{total} matches in {nfiles} files" + (f" ({hidden} translated doc files hidden)" if hidden else ""))
+    # docs: code examples first, prose next, changelogs last
+    groups[2].sort(key=lambda x: (CHANGELOG.search(x[0]) is not None, not x[0].endswith(".py"), x[0]))
+    for g, label, per_file in ((0, "source", 6), (1, "tests", 4), (2, "docs / examples / other text", 2)):
+        if not groups[g]:
+            continue
+        out.add(f"== {label}")
+        for rel, hits in groups[g]:
+            info = files.get(rel)
+            out.add(f"{rel}  ({len(hits)})")
+            for i, s in hits[:per_file]:
+                d = enclosing(info, i) if info else None
+                out.add(f"{i:>6}  {s.strip()[:120]}" + (f"   [{d['q']}]" if d else ""))
+            if len(hits) > per_file:
+                out.add(f"        ... +{len(hits) - per_file} more in this file")
+    out.show("narrow the regex or pass a dir: grep <regex> <dir>")
+
+
 def main(argv):
     argv = [a for a in argv if a != "--"]
     if len(argv) == 1 and " " in argv[0].strip():          # model sent "find X" as one string
         argv = argv[0].split(None, 1)
     cmds = {"map": cmd_map, "outline": cmd_outline, "find": cmd_find, "show": cmd_show, "refs": cmd_refs,
-            "tests": cmd_tests}
+            "tests": cmd_tests, "grep": cmd_grep}
     if not argv or argv[0] not in cmds or (argv[0] not in ("map",) and len(argv) < 2):
         print(__doc__)
         return

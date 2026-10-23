@@ -223,7 +223,7 @@ def ensure_test_env():
                f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
                f"'pygments==2.20.0'")                # rich render tests: 2.21 changes colors (harness wheels have 2.20)
         if (REPO / "requirements-dev.txt").exists():  # e.g. requests: pytest-httpbin, trustme
-            cmd += f" && uv pip install -q --python {VENV}/bin/python -r {REPO}/requirements-dev.txt"
+            cmd += f" && cd {REPO} && uv pip install -q --python {VENV}/bin/python -r requirements-dev.txt"  # `-e .` = repo
     r = sh(cmd, cwd=WORK)
     assert r.returncode == 0, r.stderr
 
@@ -370,7 +370,7 @@ def start_agent(row):
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": task_prompt(row)},
     ]
-    config = dict(task=cfg.TASK, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
+    config = dict(task=cfg.TASK, difficulty=cfg.DIFFICULTY, backend=cfg.BACKEND, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
                   max_tokens=cfg.MAX_TOKENS, cmd_timeout=cfg.CMD_TIMEOUT, max_out=cfg.MAX_OUT, extra=cfg.EXTRA,
                   versions=VERSIONS)

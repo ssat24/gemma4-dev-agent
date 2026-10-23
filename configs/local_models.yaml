@@ -6,3 +6,12 @@ models:
     path: openai/gemma-4-31b-it
     api_base: http://127.0.0.1:8080/v1
     api_key: EMPTY
+  # Small Model Prize track (docs/small_model_prize.md): local ollama, needs scripts/setup_local_ollama.sh
+  gemma-4-e4b-it:
+    path: openai/gemma4-e4b-32k
+    api_base: http://127.0.0.1:11434/v1
+    api_key: EMPTY
+  gemma-4-e2b-it:
+    path: openai/gemma4-e2b-32k
+    api_base: http://127.0.0.1:11434/v1
+    api_key: EMPTY

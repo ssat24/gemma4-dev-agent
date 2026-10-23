@@ -67,7 +67,8 @@ class Run:
         from langfuse import propagate_attributes
         v = self.versions
         return propagate_attributes(session_id=self.task, version=f"prompt-{v['prompt']}_tools-{v['tools']}",
-                                    tags=[self.task, "kaggle" if cfg.ON_KAGGLE else "ollama", v["workflow"]],
+                                    tags=[self.task, "kaggle" if cfg.ON_KAGGLE else "ollama", v["workflow"],
+                                          f"difficulty:{cfg.DIFFICULTY}"],
                                     trace_name="solve-issue")
 
     def log(self, kind, **kw):

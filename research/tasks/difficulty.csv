@@ -1,0 +1,130 @@
+instance_id,repo,difficulty,src_files,src_lines,unguessable_names,reason
+fastapi_11194,fastapi/fastapi,easy,1,7,0,clear issue; 7 line fix in 1 file
+fastapi_11355,fastapi/fastapi,medium,1,11,0,brief issue needs inference; 11 line fix
+fastapi_12942,fastapi/fastapi,easy,1,3,0,clear issue; 3 line fix in 1 file
+fastapi_13207,fastapi/fastapi,medium,1,14,0,short issue; schema-mode inference over 14 lines
+fastapi_13537,fastapi/fastapi,easy,1,3,0,clear issue; 3 line fix in 1 file
+fastapi_13713,fastapi/fastapi,medium,2,31,1,1 new name needed; 31 lines in 2 files
+fastapi_13786,fastapi/fastapi,hard,4,259,0,large fix: 4 src files 259 lines
+fastapi_13920,fastapi/fastapi,medium,1,4,0,brief issue needs inference; 4 line fix
+fastapi_14077,fastapi/fastapi,medium,2,11,0,clear issue; fix spans 2 files 11 lines
+fastapi_14099,fastapi/fastapi,hard,3,477,0,large fix: 3 src files 477 lines
+fastapi_14186,fastapi/fastapi,hard,10,364,1,large fix: 10 src files 364 lines
+fastapi_14246,fastapi/fastapi,medium,1,28,0,title-only but descriptive; 28 line schema fix
+fastapi_14258,fastapi/fastapi,hard,1,4,2,tests match exact new assertion message not in issue
+fastapi_14262,fastapi/fastapi,hard,7,266,3,3 new names in tests absent from issue
+fastapi_14266,fastapi/fastapi,medium,1,18,0,title-only but descriptive; move security logic
+fastapi_14297,fastapi/fastapi,easy,1,7,0,clear issue; 7 line fix in 1 file
+fastapi_14301,fastapi/fastapi,easy,1,5,0,clear issue; 5 line fix in 1 file
+fastapi_14303,fastapi/fastapi,easy,1,8,0,clear issue; 8 line fix in 1 file
+fastapi_14306,fastapi/fastapi,hard,2,137,1,large fix: 2 src files 137 lines
+fastapi_14349,fastapi/fastapi,medium,1,12,0,title-only names $ref handling; 12 lines
+fastapi_14356,fastapi/fastapi,easy,1,11,0,clear issue; 11 line fix in 1 file
+fastapi_14360,fastapi/fastapi,easy,1,3,0,clear issue; 3 line fix in 1 file
+fastapi_14361,fastapi/fastapi,medium,1,2,0,title-only names $ref key; tiny fix
+fastapi_14371,fastapi/fastapi,hard,4,62,0,large fix: 4 src files 62 lines
+fastapi_14372,fastapi/fastapi,medium,2,7,0,clear issue; fix spans 2 files 7 lines
+fastapi_14419,fastapi/fastapi,medium,2,62,0,clear issue; moderate fix 62 lines in 2 files
+fastapi_14430,fastapi/fastapi,medium,1,4,0,brief issue needs inference; 4 line fix
+fastapi_14448,fastapi/fastapi,hard,2,106,0,large fix: 2 src files 106 lines
+fastapi_14455,fastapi/fastapi,medium,1,13,0,vague title-only issue; small fix
+fastapi_14458,fastapi/fastapi,easy,1,7,0,clear issue; 7 line fix in 1 file
+fastapi_14459,fastapi/fastapi,hard,3,71,0,large fix: 3 src files 71 lines
+fastapi_14463,fastapi/fastapi,easy,1,3,0,clear issue; 3 line fix in 1 file
+fastapi_14479,fastapi/fastapi,hard,1,2,1,tests match message differing from issue wording
+fastapi_14482,fastapi/fastapi,hard,1,32,0,vague title-only issue; 32 line fix
+fastapi_14485,fastapi/fastapi,medium,1,19,0,title-only but descriptive; 19 line fix
+fastapi_14487,fastapi/fastapi,hard,1,7,2,title-only; tests need exact new message format
+fastapi_14492,fastapi/fastapi,easy,1,2,0,issue gives exact license id fix in docs example
+fastapi_14512,fastapi/fastapi,hard,1,52,0,vague title-only issue; 52 line fix
+fastapi_14583,fastapi/fastapi,hard,2,24,0,vague title-only issue; 24 line fix
+fastapi_14605,fastapi/fastapi,hard,7,44,0,large fix: 7 src files 44 lines
+fastapi_14609,fastapi/fastapi,hard,18,2047,1,large fix: 18 src files 2047 lines
+fastapi_14616,fastapi/fastapi,easy,1,12,0,clear issue; 12 line fix in 1 file
+fastapi_14786,fastapi/fastapi,easy,1,2,0,clear issue; 2 line fix in 1 file
+fastapi_14791,fastapi/fastapi,easy,1,2,0,clear issue; 2 line fix in 1 file
+fastapi_14794,fastapi/fastapi,easy,1,5,0,clear issue; 5 line fix in 1 file
+fastapi_14851,fastapi/fastapi,hard,1,157,1,large fix: 1 src files 157 lines
+fastapi_14873,fastapi/fastapi,medium,1,21,0,clear issue; moderate fix 21 lines in 1 files
+fastapi_14953,fastapi/fastapi,hard,2,104,4,4 new names in tests absent from issue
+fastapi_14962,fastapi/fastapi,hard,2,55,2,vague title-only issue; 55 line fix
+fastapi_14964,fastapi/fastapi,medium,1,52,0,clear issue; moderate fix 52 lines in 1 files
+fastapi_14978,fastapi/fastapi,hard,2,82,1,large fix: 2 src files 82 lines
+fastapi_14986,fastapi/fastapi,medium,2,34,0,clear issue; moderate fix 34 lines in 2 files
+fastapi_15023,fastapi/fastapi,hard,1,26,0,vague title-only issue; 26 line fix
+fastapi_15030,fastapi/fastapi,hard,4,560,28,28 new names in tests absent from issue
+fastapi_15280,fastapi/fastapi,hard,1,72,3,3 new names in tests absent from issue
+fastapi_15588,fastapi/fastapi,hard,1,23,1,tests match exact new error string not in issue
+fastapi_15589,fastapi/fastapi,easy,1,4,0,clear issue; 4 line fix in 1 file
+fastapi_15661,fastapi/fastapi,hard,1,216,14,14 new names in tests absent from issue
+fastapi_15745,fastapi/fastapi,hard,3,1230,8,8 new names in tests absent from issue
+fastapi_15763,fastapi/fastapi,medium,1,13,0,brief issue needs inference; 13 line fix
+fastapi_15785,fastapi/fastapi,hard,2,81,5,5 new names in tests absent from issue
+fastapi_15800,fastapi/fastapi,hard,2,654,16,16 new names in tests absent from issue
+fastapi_5077,fastapi/fastapi,easy,1,6,0,clear issue; 6 line fix in 1 file
+fastapi_5624,fastapi/fastapi,medium,1,4,0,issue only refers to defect number; small fix
+fastapi_9425,fastapi/fastapi,easy,1,2,0,clear issue; 2 line fix in 1 file
+fastapi_9555,fastapi/fastapi,medium,1,22,0,clear issue; moderate fix 22 lines in 1 files
+fastapi_9753,fastapi/fastapi,easy,1,7,0,clear issue; 7 line fix in 1 file
+httpx_3672,encode/httpx,hard,7,79,0,large fix: 7 src files 79 lines
+requests_6589,psf/requests,easy,1,3,0,clear issue; 3 line fix in 1 file
+requests_6592,psf/requests,easy,1,2,0,clear issue; 2 line fix in 1 file
+requests_6629,psf/requests,easy,1,10,0,clear issue; 10 line fix in 1 file
+requests_6644,psf/requests,easy,1,3,0,clear issue; 3 line fix in 1 file
+requests_6757,psf/requests,hard,2,17,1,issue omits fix; tests import new compat flag
+requests_7205,psf/requests,easy,1,2,0,clear issue; 2 line fix in 1 file
+requests_7309,psf/requests,easy,1,15,0,clear issue; 15 line fix in 1 file
+requests_7315,psf/requests,easy,1,2,0,clear issue; 2 line fix in 1 file
+requests_7328,psf/requests,easy,1,3,0,clear issue; 3 line fix in 1 file
+requests_7427,psf/requests,easy,1,6,0,clear issue; 6 line fix in 1 file
+requests_7433,psf/requests,easy,1,6,0,clear issue; 6 line fix in 1 file
+requests_7502,psf/requests,medium,1,4,0,title-only but names function; small fix
+requests_7505,psf/requests,medium,2,16,0,clear issue; moderate fix 16 lines in 2 files
+rich_2725,Textualize/rich,easy,1,10,0,clear issue; 10 line fix in 1 file
+rich_2943,Textualize/rich,medium,1,2,0,title-only but specific; tiny fix
+rich_3006,Textualize/rich,easy,1,2,0,clear issue; 2 line fix in 1 file
+rich_3043,Textualize/rich,medium,1,2,0,vague issue reference; exact HTML template output
+rich_3052,Textualize/rich,medium,1,34,0,clear issue; moderate fix 34 lines in 1 files
+rich_3061,Textualize/rich,hard,1,91,1,large fix: 1 src files 91 lines
+rich_3063,Textualize/rich,medium,1,4,0,title-only but specific; tiny markup fix
+rich_3064,Textualize/rich,hard,1,17,0,vague title-only issue; 17 line fix
+rich_3067,Textualize/rich,easy,1,2,0,clear title; 1 regex change in highlighter
+rich_3105,Textualize/rich,hard,1,2,1,issue just Fix #N; tests need exact HTML
+rich_3130,Textualize/rich,easy,1,12,0,clear issue; 12 line fix in 1 file
+rich_3180,Textualize/rich,hard,2,127,0,large fix: 2 src files 127 lines
+rich_3278,Textualize/rich,easy,1,1,0,clear issue; 1 line fix in 1 file
+rich_3296,Textualize/rich,medium,1,4,0,brief issue needs inference; 4 line fix
+rich_3454,Textualize/rich,easy,1,2,0,clear issue; 2 line fix in 1 file
+rich_3468,Textualize/rich,medium,1,42,0,clear issue; moderate fix 42 lines in 1 files
+rich_3469,Textualize/rich,hard,1,2,0,empty title-only issue; exact render output
+rich_3470,Textualize/rich,medium,1,2,0,title-only but names features; tiny fix
+rich_3471,Textualize/rich,medium,1,1,0,title-only names append_tokens; tiny fix
+rich_3472,Textualize/rich,medium,1,4,0,title-only names dataclass field; tiny fix
+rich_3480,Textualize/rich,medium,1,4,0,title-only names append loop; tiny fix
+rich_3486,Textualize/rich,hard,3,98,1,large fix: 3 src files 98 lines
+rich_3506,Textualize/rich,medium,1,17,0,title names Segment._split_cells; 17 lines
+rich_3518,Textualize/rich,easy,1,2,0,clear issue; 2 line fix in 1 file
+rich_3521,Textualize/rich,hard,1,35,0,vague title-only issue; 35 line fix
+rich_3535,Textualize/rich,medium,2,8,0,clear issue; fix spans 2 files 8 lines
+rich_3675,Textualize/rich,medium,2,41,0,clear issue; moderate fix 41 lines in 2 files
+rich_3676,Textualize/rich,medium,2,13,1,1 new name needed; 13 lines in 2 files
+rich_3718,Textualize/rich,easy,1,7,0,clear issue; 7 line fix in 1 file
+rich_3772,Textualize/rich,hard,1,45,0,vague title-only issue; 45 line fix
+rich_3777,Textualize/rich,medium,2,13,0,clear issue; fix spans 2 files 13 lines
+rich_3782,Textualize/rich,hard,1,29,0,vague title-only issue; 29 line fix
+rich_3882,Textualize/rich,easy,1,2,0,clear description names method; 1 line fix
+rich_3894,Textualize/rich,easy,1,4,0,clear issue; 4 line fix in 1 file
+rich_3905,Textualize/rich,easy,1,7,0,clear issue; 7 line fix in 1 file
+rich_3930,Textualize/rich,hard,26,12714,9,9 new names in tests absent from issue
+rich_3934,Textualize/rich,hard,2,20,0,vague title-only issue; 20 line fix
+rich_3935,Textualize/rich,hard,1,16,0,vague title-only issue; 16 line fix
+rich_3938,Textualize/rich,hard,2,45,2,vague title-only issue; 45 line fix
+rich_3942,Textualize/rich,hard,2,70,0,vague title-only issue; 70 line fix
+rich_3944,Textualize/rich,hard,1,2,0,empty title-only issue; nothing names symptom
+rich_3953,Textualize/rich,hard,1,26,0,vague title-only issue; 26 line fix
+rich_4006,Textualize/rich,hard,1,45,0,vague title-only issue; 45 line fix
+rich_4070,Textualize/rich,hard,9,128,0,large fix: 9 src files 128 lines
+rich_4075,Textualize/rich,hard,1,15,0,vague title-only issue; 15 line console fix
+rich_4076,Textualize/rich,hard,1,6,0,vague title-only issue; exact ANSI output
+rich_4077,Textualize/rich,medium,1,3,0,title-only names isatty proxy; tiny fix
+rich_4079,Textualize/rich,medium,1,7,0,title-only markdown table inline code; small fix

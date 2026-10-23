@@ -11,6 +11,7 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 - Model: `gemma-4-31b-it-qat-w4a16-ct` on vLLM, 4× L4, 32k context.
 - Per task: agent edits `/workspace` (Container A) → `git diff` → applied with hidden `test_patch` in fresh Container B → pytest exit 0 = resolved.
 - Score = resolved tasks / total tasks.
+- Bonus: $10k Small Model Prize for the best E2B/E4B submission (see `docs/small_model_prize.md`).
 - Limits: 60 min/task, 300 s/command, 5000-char output, 150 lines per `read_file`, offline.
 
 ## Layout

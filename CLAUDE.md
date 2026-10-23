@@ -19,6 +19,8 @@ Source of truth: `data/HARNESS_README.md`. If a rule here conflicts with it, the
 - Build only with `scripts/build_submission.sh` (it runs `check_submission.sh` first and aborts on failure).
 - Before any submit: run local eval on at least the target task, read `results/*/logs/` and `test_outputs/`.
 - One task at a time. Current focus: `fastapi_15661` (notes: `docs/tasks/fastapi_15661.md`).
+- Second track: Small Model Prize ($10k, E2B/E4B base model). Notes + checklist: `docs/small_model_prize.md`.
+  Until the allowed small alias is confirmed on Kaggle, `submission/` stays on the 31B model.
 - Never put gold patches or hidden test content into prompts (no task leakage). Rules must be generic.
 
 ## 3. Repo safety
