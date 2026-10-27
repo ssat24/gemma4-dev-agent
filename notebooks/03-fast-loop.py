@@ -198,6 +198,101 @@ if os.environ.get("NO_SKILL_TOOL"):                 # bundle without skills: hid
     TOOL_SCHEMAS = [t for t in TOOL_SCHEMAS if t["function"]["name"] != "run_skill_script"]
 
 
+# Aider-style bundles (BUNDLE_DIR=<bundle> with agent_class SequentialAgent): earlier stages run as short read-only
+# loops, each output goes into state[output_key]; the last stage is the main Agent, its instruction filled from state.
+# agent_tool refs (tools: - agent_tool: {config_path}) become tools that run a nested loop and return its final text.
+SUB_MAX_TURNS = int(os.environ.get("SUB_MAX_TURNS", 12))
+STAGE_STEPS = 0                                       # tool calls spent in stages/sub-agents, added to the budget
+
+
+def _include_loader(base):
+    import yaml
+
+    class L(yaml.SafeLoader):
+        pass
+
+    def inc(loader, node):
+        p = (Path(base) / loader.construct_scalar(node)).resolve()
+        return yaml.load(p.read_text(), Loader=_include_loader(p.parent)) if p.suffix in (".yaml", ".yml") else p.read_text()
+
+    L.add_constructor("!include", inc)
+    return L
+
+
+def load_agent(path):
+    import yaml
+    path = Path(path)
+    return yaml.load(path.read_text(), Loader=_include_loader(path.parent)), path.parent
+
+
+def run_stage(instruction, request, tool_names, label):
+    """Nested agent loop: own prompt, tool subset. Returns its final text."""
+    global STAGE_STEPS
+    client = OpenAI(base_url=cfg.URL, api_key=cfg.API_KEY, max_retries=cfg.RETRIES)
+    model = cfg.MODEL or client.models.list().data[0].id
+    schemas = [t for t in TOOL_SCHEMAS if t["function"]["name"] in tool_names]
+    msgs = [{"role": "system", "content": instruction}, {"role": "user", "content": request}]
+    for _ in range(SUB_MAX_TURNS):
+        resp = client.chat.completions.create(model=model, messages=msgs, tools=schemas,
+                                              max_tokens=cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA)
+        m = resp.choices[0].message
+        calls = [c.model_dump() for c in m.tool_calls or []]
+        msgs.append({"role": "assistant", "content": m.content or "", **({"tool_calls": calls} if calls else {})})
+        if not calls:
+            print(f"\n   ↳ [{label}] {(m.content or '')[:400]}")
+            return m.content or ""
+        for c in m.tool_calls:
+            STAGE_STEPS += 1
+            try:
+                a = json.loads(c.function.arguments or "{}")
+                if cfg.BACKEND == "cloud":
+                    a = unescape_cloud_args(a)
+                res = TOOLS[c.function.name](**a)
+            except Exception as e:
+                res = err(type(e).__name__, str(e))
+            print(f"   ↳ [{label}] {c.function.name}({c.function.arguments[:120]})")
+            msgs.append({"role": "tool", "tool_call_id": c.id, "content": res})
+    return "(ran out of turns) " + (msgs[-2].get("content") or "")
+
+
+def add_agent_tool(config_path, base):
+    raw, _ = load_agent(Path(base) / config_path)
+    names = [t for t in raw.get("tools", []) if isinstance(t, str)]
+    TOOLS[raw["name"]] = lambda request, _r=raw, _n=names: ok(result=run_stage(_r["instruction"], request, _n, _r["name"]))
+    TOOL_SCHEMAS.append(schema(raw["name"], raw.get("description", ""), {"request": {
+        "type": "string", "description": "Everything the sub-agent needs: issue text and prior results."}}, ["request"]))
+
+
+BUNDLE_DIR = Path(os.environ["BUNDLE_DIR"]) if os.environ.get("BUNDLE_DIR") else None
+STAGES, EDITOR = [], None
+if BUNDLE_DIR:
+    _root, _ = load_agent(BUNDLE_DIR / "agent.yaml")
+    _refs = [load_agent(BUNDLE_DIR / r["config_path"])[0] | {"_dir": (BUNDLE_DIR / r["config_path"]).parent}
+             for r in _root.get("sub_agents", [])]
+    STAGES, EDITOR = _refs[:-1], _refs[-1]
+    for _t in EDITOR.get("tools", []):                 # editor's agent_tools (e.g. verifier)
+        if isinstance(_t, dict):
+            add_agent_tool(_t["agent_tool"]["config_path"], EDITOR["_dir"])
+    _names = {t for t in EDITOR.get("tools", []) if isinstance(t, str)} | {
+        Path(t["agent_tool"]["config_path"]).stem for t in EDITOR.get("tools", []) if isinstance(t, dict)}
+    TOOL_SCHEMAS = [t for t in TOOL_SCHEMAS if t["function"]["name"] in _names]
+
+
+def fill(text, state):
+    for k, v in state.items():
+        text = text.replace("{" + k + "}", v)
+    return text
+
+
+def run_stages(first_user_message):
+    """Run the pre-stages; return the editor's filled instruction (the dynamic prompt)."""
+    state = {}
+    for st in STAGES:
+        out = run_stage(fill(st["instruction"], state), first_user_message, st.get("tools", []), st["name"])
+        state[st.get("output_key", st["name"])] = out
+    return fill(EDITOR["instruction"], state)
+
+
 def source(f):
     try:
         return inspect.getsource(f)
@@ -467,9 +562,13 @@ def start_agent(row):
     """New conversation + Langfuse trace. Logs everything the model starts with: config, prompt, tools, issue."""
     client = OpenAI(base_url=cfg.URL, api_key=cfg.API_KEY, max_retries=cfg.RETRIES)
     model = cfg.MODEL or client.models.list().data[0].id
+    global SYSTEM
+    user_msg = task_prompt(row)
+    if EDITOR:                                          # aider-style: map -> plan -> editor prompt built from them
+        SYSTEM = run_stages(user_msg)
     messages = [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": task_prompt(row)},
+        {"role": "user", "content": user_msg},
     ]
     config = dict(task=cfg.TASK, difficulty=cfg.DIFFICULTY, backend=cfg.BACKEND, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
@@ -483,7 +582,7 @@ def start_agent(row):
     run.log("tools", schemas=TOOL_SCHEMAS)
     run.log("user", content=messages[1]["content"])
     print("llm:", cfg.URL, "model:", model, "\ntrace:", run.url)
-    return Agent(client, model, run, messages)
+    return Agent(client, model, run, messages, steps=STAGE_STEPS)
 
 
 # %% Load task + fresh workspace (re-run before a new agent run)

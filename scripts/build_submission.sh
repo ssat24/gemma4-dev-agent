@@ -12,6 +12,11 @@ if [ "$TRACK" = small ]; then
   rm -rf "$SUB"; cp -R "$ROOT/submission" "$SUB"
   find "$SUB" \( -name '*.yaml' -o -name '*.yml' \) -exec \
     sed -i '' -E "s/^([[:space:]]*model:[[:space:]]*).*/\1${SMALL_MODEL:-gemma-4-e4b-it-qat-w4a16-ct}/" {} +
+  # Short aider-style prompt for the small model (SMALL_PROMPT=none keeps the 31B prompt)
+  if [ "${SMALL_PROMPT:-$ROOT/prompts/system_small.md}" != none ]; then
+    HR="$SUB/prompts/harness_rules.md"
+    { cat "${SMALL_PROMPT:-$ROOT/prompts/system_small.md}"; echo; sed -n '/^# HARNESS RULES/,$p' "$HR"; } > "$HR.new" && mv "$HR.new" "$HR"
+  fi
 else
   SUB="$ROOT/submission"; ZIP="$ROOT/build/submission.zip"
 fi

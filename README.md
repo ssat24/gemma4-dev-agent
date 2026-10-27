@@ -12,6 +12,17 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 - Per task: agent edits `/workspace` (Container A) → `git diff` → applied with hidden `test_patch` in fresh Container B → pytest exit 0 = resolved.
 - Score = resolved tasks / total tasks.
 - Bonus: $10k Small Model Prize for the best E2B/E4B submission (see `docs/small_model_prize.md`).
+
+### Small Model Prize (additional $10,000)
+
+Dedicated to small-footprint developer agents.
+
+- **Award**: $10,000 to the highest-ranking submission using **Gemma E2B or Gemma E4B**. Final scores come from private test set performance. Same submission rules and tie-breaking as the main track.
+- **Eligibility**: the submission must explicitly use E2B or E4B as the base model, and must be one of the team's **two selected final submissions**. LoRA fine-tuning is allowed, same as the main track.
+- **Daily leaderboard**: a separate Kaggle notebook is released and updated daily with public standings for eligible small-model entries.
+- **Cross-track**: eligible submissions stay fully eligible for general leaderboard awards and the Paper Track.
+- **Deadline**: same as the main track prizes.
+- Allowed aliases: `gemma-4-e4b-it-qat-w4a16-ct`, `gemma-4-e2b-it-qat-w4a16-ct`. Notes and checklist: `docs/small_model_prize.md`.
 - Limits: 60 min/task, 300 s/command, 5000-char output, 150 lines per `read_file`, offline.
 
 ## Layout

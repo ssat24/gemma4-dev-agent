@@ -21,12 +21,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def bundle_env(bundle):
     ev = yaml.safe_load((bundle / "eval_config.yaml").read_text())["evaluation"]
-    sm = yaml.safe_load((bundle / "configs" / "sampling.yaml").read_text())
+    sm = yaml.safe_load(next(bundle.glob("*/sampling.yaml")).read_text())
     env = dict(MAX_TOOL_CALLS=ev["max_tool_calls"], MAX_TIME_MIN=ev["max_time_minutes"], MAX_TURNS=ev["max_turns"],
                CMD_TIMEOUT=ev["timeout_seconds"], MAX_TOKENS=sm["max_output_tokens"],
-               TEMPERATURE=sm["temperature"], TOP_P=sm["top_p"], AGENT_PROMPT=bundle / "prompts" / "system.md")
+               TEMPERATURE=sm["temperature"], TOP_P=sm["top_p"], AGENT_PROMPT=bundle / "prompts" / ("system.md" if (bundle / "prompts/system.md").exists() else "harness_rules.md"))
     if "run_skill_script" not in (bundle / "agent.yaml").read_text() and "skills:" not in (bundle / "agent.yaml").read_text():
         env["NO_SKILL_TOOL"] = "1"
+    if "SequentialAgent" in (bundle / "agent.yaml").read_text():       # aider-style flow: mapper -> architect -> editor
+        env["BUNDLE_DIR"] = bundle
+        env["AGENT_PROMPT"] = bundle / "sub_agents" / "harness_rules.md"
     return {k: str(v) for k, v in env.items()}
 
 
