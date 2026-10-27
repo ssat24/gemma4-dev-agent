@@ -178,6 +178,9 @@ TOOL_SCHEMAS = [
            ["skill_name", "file_path"]),
     schema("submit_patch", "Submit your changes. Call once when the fix is done and tested.", {}, []),
 ]
+if os.environ.get("NO_SKILL_TOOL"):                 # bundle without skills: hide run_skill_script from the model
+    TOOLS.pop("run_skill_script")
+    TOOL_SCHEMAS = [t for t in TOOL_SCHEMAS if t["function"]["name"] != "run_skill_script"]
 
 
 def source(f):
@@ -216,16 +219,73 @@ def ensure_test_env():
         return
     print("creating test env (first run only)...")
     if cfg.WHEELS:                                 # offline (Kaggle): only the competition wheels
-        cmd = (f"{sys.executable} -m venv {VENV} && {VENV}/bin/pip install -q --no-index "
-               f"--find-links {cfg.WHEELS} -e {REPO} pytest httpx 'anyio<4.15'")
+        return offline_test_env()
     else:
         cmd = (f"uv venv -q --python 3.12 {VENV} && uv pip install -q --python {VENV}/bin/python -e {REPO} "
                f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
-               f"'pygments==2.20.0'")                # rich render tests: 2.21 changes colors (harness wheels have 2.20)
+               f"'pygments==2.20.0' 'pytest-timeout==2.1.0' 'starlette<1'")   # rich: 2.21 changes colors (harness wheels have 2.20)
+        # pytest-timeout: harness Dockerfile.sandbox has it (repos set `timeout =`; filterwarnings=error turns the unknown
+        # option into an error). starlette>=1 warns "use httpx2" on TestClient import = error under filterwarnings=error
         if (REPO / "requirements-dev.txt").exists():  # e.g. requests: pytest-httpbin, trustme
             cmd += f" && cd {REPO} && uv pip install -q --python {VENV}/bin/python -r requirements-dev.txt"  # `-e .` = repo
     r = sh(cmd, cwd=WORK)
     assert r.returncode == 0, r.stderr
+
+
+def offline_test_env():
+    """Kaggle (no internet, python has no ensurepip): venv without pip, filled from the competition wheels like
+    the harness sandbox/setup.py: repo deps that exist as wheels (transitive deps missing from the wheelhouse, e.g.
+    typing-inspection, are copied from the kernel's own site-packages), then setup.py --fast-path (workspace .pth +
+    harness pytest.ini/conftest.py, committed into the baseline like the harness does)."""
+    import importlib.metadata
+    import re
+    import shlex
+    import tomllib
+    pip = (f"{sys.executable} -m pip --python {VENV}/bin/python install -q --no-index "
+           + " ".join(f"--find-links {w}" for w in cfg.WHEELS.split(":")))
+    reqs, name = [], ""
+    if (REPO / "pyproject.toml").exists():
+        proj = tomllib.loads((REPO / "pyproject.toml").read_text()).get("project", {})
+        name = re.sub(r"[-_.]+", "-", proj.get("name", "")).lower()
+        reqs += proj.get("dependencies", []) + [d for g in proj.get("optional-dependencies", {}).values() for d in g]
+    for f in REPO.glob("**/requirements*.txt"):
+        if ".git" not in f.parts:
+            reqs += [ln.strip() for ln in f.read_text(errors="replace").splitlines()
+                     if ln.strip() and not ln.strip().startswith(("#", "-"))]
+    reqs += ["pytest", "httpx", "anyio<4.15", "wrapt", "pytest-timeout", "starlette<1"]   # timeout/starlette: see local branch
+    norm = lambda x: re.sub(r"[-_.]+", "-", x).lower()
+    have = {norm(f.name.split("-")[0]) for w in cfg.WHEELS.split(":") for f in Path(w).glob("*.whl")}
+    reqs = [re.sub(r"\[.*?\]", "", r) for r in reqs]                 # extras pull packages with no wheel
+    reqs = sorted({r for r in reqs if norm(re.split(r"[\s\[<>=!~;]", r)[0]) in have - {name}})   # only what has a wheel
+    q = lambda xs: " ".join(shlex.quote(x) for x in xs)
+    r = sh(f"{sys.executable} -m venv --without-pip {VENV}", cwd=WORK)
+    assert r.returncode == 0, r.stderr
+    if sh(f"{pip} {q(reqs)}", cwd=WORK).returncode != 0:      # a requirement has no wheel: install what resolves
+        for req in reqs:
+            if sh(f"{pip} {q([req])}", cwd=WORK).returncode != 0:
+                sh(f"{pip} --no-deps {q([req])}", cwd=WORK)
+    site = next((VENV / "lib").glob("python*/site-packages"))
+    for _ in range(3):                                         # copy still-missing deps from the kernel's python
+        chk = sh(f"{sys.executable} -m pip --python {VENV}/bin/python check", cwd=WORK).stdout
+        missing = set(re.findall(r"requires ([A-Za-z0-9_.-]+)[^,\n]*, which is not installed", chk))
+        if not missing:
+            break
+        for m in missing:
+            try:
+                d = importlib.metadata.distribution(m)
+            except importlib.metadata.PackageNotFoundError:
+                continue
+            for f in d.files or []:
+                src = Path(d.locate_file(f))
+                if src.is_file() and "__pycache__" not in f.parts:
+                    (site / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(src, site / f)
+    setup = cfg.DATA_DIR / "sandbox" / "setup.py"
+    if setup.exists():
+        r = sh(f"{VENV}/bin/python {setup} --fast-path --workspace {REPO}", cwd=WORK)
+        print(r.stdout[-300:], r.stderr[-300:])
+        sh("git add -A && git -c user.name=dev -c user.email=dev@local commit -qm harness-config --allow-empty "
+           "&& git tag -f baseline")
 
 
 def git_patch():
@@ -263,14 +323,14 @@ class Agent:
         """One model turn = one Langfuse generation (input messages, thinking, tool calls, tokens, cost)."""
         self.turns += 1
         gen = self.run.child(name="choose-next-action", as_type="generation", model=self.model,
-                             input=self.messages[:], model_parameters={"max_tokens": cfg.MAX_TOKENS, **cfg.EXTRA},
+                             input=self.messages[:], model_parameters={"max_tokens": cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA},
                              metadata={"turn": self.turns, "steps_so_far": self.steps, "tools": list(TOOLS)})
         t0 = time.time()
         try:
             for wait in (30, 60, 120, 0):                   # outages outlast the SDK's short retries
                 try:
                     resp = self.client.chat.completions.create(model=self.model, messages=self.messages,
-                                                               tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.EXTRA)
+                                                               tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA)
                     break
                 except (APIConnectionError, APITimeoutError) as e:
                     if not wait:
@@ -373,6 +433,7 @@ def start_agent(row):
     config = dict(task=cfg.TASK, difficulty=cfg.DIFFICULTY, backend=cfg.BACKEND, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
                   max_tokens=cfg.MAX_TOKENS, cmd_timeout=cfg.CMD_TIMEOUT, max_out=cfg.MAX_OUT, extra=cfg.EXTRA,
+                  sampling=cfg.SAMPLING,
                   versions=VERSIONS)
     run = Run(cfg.TASK, VERSIONS).start(row.problem_statement, metadata={   # tools keyed by name: SDK drops lists
         **config, "system_prompt": SYSTEM, "tools": {t["function"]["name"]: t["function"] for t in TOOL_SCHEMAS}})
