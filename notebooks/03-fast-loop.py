@@ -123,6 +123,21 @@ def edit_file(filepath, old_string, new_string, allow_multiple=False):
     return ok(filepath=filepath, replacements=n, diff=cut(sh(f"git diff -- '{p.relative_to(REPO)}'").stdout))
 
 
+def unescape_cloud_args(args):
+    """Ollama Cloud only: ~30% of multi-line edit_file args arrive with literal '\\n' (backslash-n) instead of real
+    newlines, so old_string never matches (Kaggle vLLM sends real newlines). Undo it only when the original old_string
+    is not in the file and the unescaped one is, so real backslash-n in source code is never touched."""
+    fix = lambda s: s.replace("\\n", "\n").replace("\\t", "\t").replace('\\"', '"') if isinstance(s, str) else s
+    old = args.get("old_string")
+    try:
+        text = resolve(args.get("filepath", "")).read_text()
+    except Exception:
+        return args
+    if isinstance(old, str) and old not in text and fix(old) != old and fix(old) in text:
+        return {**args, "old_string": fix(old), "new_string": fix(args.get("new_string"))}
+    return args
+
+
 def write_file(filepath, content):
     p = resolve(filepath)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -381,6 +396,8 @@ class Agent:
         t0 = time.time()
         try:
             args = json.loads(c.function.arguments or "{}")
+            if cfg.BACKEND == "cloud":
+                args = unescape_cloud_args(args)
             result = TOOLS[c.function.name](**args)
         except Exception as e:
             args, result = c.function.arguments, err(type(e).__name__, str(e))
