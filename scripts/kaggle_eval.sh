@@ -5,6 +5,7 @@
 #        scripts/kaggle_eval.sh gold [SPLITS]                   grade the GOLD patches (no model, CPU kernel): which tasks are gradeable?
 #        Tasks listed nowhere in research/autoprompt/gradeable.txt are skipped when that file exists (ALL_TASKS=1 = no filter)
 #        ONLY=id1,id2 scripts/kaggle_eval.sh ...               smoke test: just these tasks
+#        PAR=6 (default; gold 4)                                tasks run concurrently against the one vLLM server
 #        scripts/kaggle_eval.sh fetch MODEL BUNDLE_NAME_OR_DIR  download latest kernel output + print the table
 # Kernel slug = gemma4-eval-<model>-<bundle name, sanitized> (one kernel per model+bundle, so parallel bundles don't overwrite)
 # Bundle: prompts/system.md, eval_config.yaml (evaluation:), configs/sampling.yaml (+ agent.yaml: no run_skill_script = skills hidden)
@@ -88,6 +89,7 @@ mods = {f"gemma_agent.{n}": b64((src / f"{n}.py").read_bytes()) for n in ("loop_
 print("# ───── constants embedded by scripts/kaggle_eval.sh (bundle, task ids, loop modules) ─────")
 print(f"EVAL_ENV = {env!r}\nTASKS = {tasks!r}\nPROMPT_B64 = {b64(prompt)!r}")
 print(f"MODS_B64 = {mods!r}\nFAST_LOOP_B64 = {b64((root / 'notebooks/03-fast-loop.py').read_bytes())!r}")
+print(f"WORKER_B64 = {b64((root / 'scripts/kaggle_eval_worker.py').read_bytes())!r}\nPAR = {int(os.environ.get('PAR') or (4 if gold else 6))}")
 PY
 { sed "s/__MODEL_KEY__/$MODEL/" "$ROOT/scripts/kaggle_eval_header.py"; cat "$BUILD/eval.py" "$ROOT/scripts/kaggle_eval_driver.py"; } > "$BUILD/eval_run.py"
 rm "$BUILD/eval.py"

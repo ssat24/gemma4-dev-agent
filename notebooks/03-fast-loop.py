@@ -245,14 +245,18 @@ def offline_test_env():
            + " ".join(f"--find-links {w}" for w in cfg.WHEELS.split(":")))
     reqs, name = [], ""
     if (REPO / "pyproject.toml").exists():
-        proj = tomllib.loads((REPO / "pyproject.toml").read_text()).get("project", {})
-        name = re.sub(r"[-_.]+", "-", proj.get("name", "")).lower()
+        pyproj = tomllib.loads((REPO / "pyproject.toml").read_text())
+        proj, poetry = pyproj.get("project", {}), pyproj.get("tool", {}).get("poetry", {})
+        name = re.sub(r"[-_.]+", "-", proj.get("name") or poetry.get("name", "")).lower()
         reqs += proj.get("dependencies", []) + [d for g in proj.get("optional-dependencies", {}).values() for d in g]
+        reqs += [d for g in pyproj.get("dependency-groups", {}).values() for d in g if isinstance(d, str)]  # PEP 735
+        poetry_deps = [poetry.get("dependencies", {}), *(g.get("dependencies", {}) for g in poetry.get("group", {}).values())]
+        reqs += [k for deps in poetry_deps for k in deps if k.lower() != "python"]                           # names only
     for f in REPO.glob("**/requirements*.txt"):
         if ".git" not in f.parts:
             reqs += [ln.strip() for ln in f.read_text(errors="replace").splitlines()
                      if ln.strip() and not ln.strip().startswith(("#", "-"))]
-    reqs += ["pytest", "httpx", "anyio<4.15", "wrapt", "pytest-timeout", "starlette<1"]   # timeout/starlette: see local branch
+    reqs += ["pytest", "httpx", "anyio<4.15", "wrapt", "pytest-timeout==2.1.0", "starlette<1", "pygments==2.20.0", "py", "attrs"]   # timeout/starlette: see local branch
     norm = lambda x: re.sub(r"[-_.]+", "-", x).lower()
     have = {norm(f.name.split("-")[0]) for w in cfg.WHEELS.split(":") for f in Path(w).glob("*.whl")}
     reqs = [re.sub(r"\[.*?\]", "", r) for r in reqs]                 # extras pull packages with no wheel
