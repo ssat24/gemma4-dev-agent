@@ -18,18 +18,26 @@ edits a Python repository inside a sandbox, and produces a patch that makes hidd
 
 ```
 ├── submission/              # DELIVERABLE: declarative agent bundle → build/submission.zip
-│   ├── agent.yaml           #   root agent: 1 LlmAgent, 9 harness tools, instruction = prompts/harness_rules.md
-│   ├── eval_config.yaml     #   per-task budgets (60 min, 100 calls, 500 turns)
+│   ├── agent.yaml           #   root agent: 1 LlmAgent, 6 harness tools, instruction = prompts/harness_rules.md
+│   ├── eval_config.yaml     #   per-task budgets (8 min, 28 calls, 80 turns; bundle v4)
 │   ├── prompts/             #   harness_rules.md = THE prompt = prompts/system.md + HARNESS RULES (scripts/sync_prompt.sh)
-│   ├── configs/             #   sampling.yaml (temp 1.0, thinking_budget 4096)
+│   ├── configs/             #   sampling.yaml (temp 0.2, thinking_budget 4096)
+│   ├── skills/repo-ast/     #   ADK skill (repo map / grep / AST); not wired in v4 agent.yaml
 │   └── sub_agents/ adapters/   # empty for now
 ├── src/gemma_agent/         # local Python tooling (EDA, task cards, tool checks, fast-loop config/tracing) — editable install
 ├── tests/                   # unit tests for src/
-├── notebooks/               # 01-local-starter.ipynb, 02-scratch.py (EDA), 03-fast-loop.py (fast dev loop)
-├── scripts/                 # check / build / serve llama.cpp / local eval / Kaggle fast loop (+ its header)
+├── notebooks/               # 01-local-starter.ipynb, 02-scratch.py (EDA), 03-fast-loop.py (fast dev loop), 04-e4b-task.py
+├── scripts/                 # check / build / sync prompt / serve llama.cpp / local eval / bench / leaderboard
+│                            #   kaggle_eval*.{sh,py}: bundle eval on Kaggle (real model, vLLM) · kaggle_fast_loop* · kaggle_nav*
+├── research/                # prompt research (never writes submission/)
+│   ├── program.md           #   goal, score formula, no-leakage rules
+│   ├── tasks/               #   dev split: train.txt + val.txt (dev set), holdout.txt, difficulty.csv
+│   ├── autoprompt/          #   autoprompt loop: program.md, ideas.tsv, run_cloud.py, bundles/<name>/ (candidate bundles)
+│   ├── prompt_opt/          #   GEPA prompt optimizer (optimize_prompt.py, --lint = leak + token check), DSPy demo
+│   └── nav/                 #   repo-navigation research: DSPy navigator + GEPA optimizer
 ├── configs/                 # local-only configs (local_models.yaml → llama.cpp)
-├── docs/tasks/              # per-task notes (fastapi_15661.md, fastapi_14786.md)
-├── docs/diagrams/           # architecture diagrams (reference-agents.html)
+├── docs/                    # benchmarks.md, small_model_prize.md, tasks/ (per-task notes), diagrams/
+├── .claude/agents/          # project agents (prompt-compressor)
 ├── reference/               # OTHER people's Kaggle notebooks — read-only, never copy
 ├── CLAUDE.md                # mandatory repo rules
 ├── Makefile  pyproject.toml  .env.example

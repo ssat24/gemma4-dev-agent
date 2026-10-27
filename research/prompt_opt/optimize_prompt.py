@@ -5,11 +5,11 @@ Feedback for the reflection LM = a digest of the run (stop reason, tool errors, 
 Never writes submission/. Best prompt goes to research/candidates/best.md for human review.
 
 Usage:
-  .venv/bin/python research/optimize_prompt.py                      # full run (resumes from --run-dir)
-  .venv/bin/python research/optimize_prompt.py --max-metric-calls 6 --train 2 --val 2 --run-dir research/gepa_smoke
-  .venv/bin/python research/optimize_prompt.py --confirm            # top-3 + seed on val + holdout, 2 seeds
-  .venv/bin/python research/optimize_prompt.py --lint FILE          # leak + token check only
-  .venv/bin/python research/optimize_prompt.py --reflect [TASK...]  # 1 candidate from existing runs, no rollouts
+  .venv/bin/python research/prompt_opt/optimize_prompt.py                      # full run (resumes from --run-dir)
+  .venv/bin/python research/prompt_opt/optimize_prompt.py --max-metric-calls 6 --train 2 --val 2 --run-dir research/gepa_smoke
+  .venv/bin/python research/prompt_opt/optimize_prompt.py --confirm            # top-3 + seed on val + holdout, 2 seeds
+  .venv/bin/python research/prompt_opt/optimize_prompt.py --lint FILE          # leak + token check only
+  .venv/bin/python research/prompt_opt/optimize_prompt.py --reflect [TASK...]  # 1 candidate from existing runs, no rollouts
 Env: REFLECT_LM = LiteLLM model id for the reflector (e.g. a Claude model). Default: Ollama Cloud gemma4:31b.
 """
 import argparse
@@ -28,7 +28,7 @@ from openai import OpenAI
 from gepa import optimize
 from gepa.core.adapter import EvaluationBatch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PY = ROOT / ".venv" / "bin" / "python"
 SEED = ROOT / "prompts" / "system.md"
 HARNESS = ROOT / "submission" / "prompts" / "harness_rules.md"

@@ -78,7 +78,7 @@ def main():
     CANDS.mkdir(exist_ok=True)
     out = CANDS / f"nav_{a.name}.md"
     out.write_text(main_instr.strip() + "\n")
-    lint = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "research" / "optimize_prompt.py"),
+    lint = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "research" / "prompt_opt" / "optimize_prompt.py"),
                            "--lint", str(out)], capture_output=True, text=True)
     res = best.detailed_results
     print(f"val score: seed={res.val_aggregate_scores[0]:.3f} best={max(res.val_aggregate_scores):.3f} "

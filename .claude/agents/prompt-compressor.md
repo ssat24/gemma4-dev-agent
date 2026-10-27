@@ -25,7 +25,7 @@ How to compress
 
 Hard limits (check before writing)
 - Generic only: no repo, file, function, class, test or fix names from any task (no task leakage).
-- Token count: `.venv/bin/python research/optimize_prompt.py --lint <file>` (leak + token check). Fix and re-run until clean.
+- Token count: `.venv/bin/python research/prompt_opt/optimize_prompt.py --lint <file>` (leak + token check). Fix and re-run until clean.
 
 Report (plain bullets): tokens before → after, rules removed/merged/moved to skills (with reason), anything
 you were unsure about.
