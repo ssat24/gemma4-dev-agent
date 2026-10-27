@@ -35,3 +35,4 @@ research/autoprompt/kaggle.tsv
 research/autoprompt/STORY.md
 research/baselines/
 .claude/scheduled_tasks.*
+.aider*

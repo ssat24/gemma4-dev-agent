@@ -325,6 +325,26 @@ def grade(row):
     return passed, r.stdout + r.stderr, test_files
 
 
+def regression(patch):
+    """Dev only: tests that passed before the agent's edit must still pass (the harness also checks PASS_TO_PASS).
+    Runs the repo's tests/ dir with the patch; if anything fails, re-runs those ids on the baseline.
+    Returns the ids that fail ONLY with the patch (a too-broad change). Hidden tests are not applied here."""
+    if not patch or not (REPO / "tests").is_dir():
+        return []
+    cmd = f"timeout 900 {VENV}/bin/python -m pytest -q -p no:cacheprovider --tb=no -rfE -W ignore::DeprecationWarning "
+    def failed(out):
+        return sorted({ln.split(" - ")[0].split(" ", 1)[1] for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))})
+    after = failed(sh(cmd + "tests", timeout=1000).stdout)
+    if not after:
+        return []
+    sh("git stash push -u -q")                       # back to baseline
+    try:
+        before = set(failed(sh(cmd + " ".join(f"'{i}'" for i in after), timeout=1000).stdout))
+    finally:
+        sh("git stash pop -q")
+    return [i for i in after if i not in before]
+
+
 # %% Agent
 @dataclass
 class Agent:
@@ -490,6 +510,8 @@ print(patch or "(empty patch)")
 # %% Grade, close the trace, cost
 passed, test_out, test_files = grade(row)
 print(test_out[-3000:], "\n✅ PASS" if passed else "\n❌ FAIL")
+broke = regression(patch)
+print("REGRESSION:", f"{len(broke)} new failures: {broke[:5]}" if broke else "none")
 if agent:
     run = agent.run
     run.log("patch", chars=len(patch), diff=patch)
@@ -499,6 +521,7 @@ if agent:
     run.log("tokens", **tokens)
     run.finish(patch or "(empty patch)", comment=test_out[-500:], scores={
         "hidden-tests-pass": passed,                          # BOOLEAN: all hidden tests green
+        "no-regression": not broke,                           # BOOLEAN: no existing test broken by the patch
         "tests-passed": tests["passed"],                      # NUMERIC: counts from the pytest summary
         "tests-failed": tests["failed"] + tests["errors"],    # errors = collection/import failures
         "steps-taken": agent.steps,                           # tool calls

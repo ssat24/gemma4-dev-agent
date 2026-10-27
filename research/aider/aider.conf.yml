@@ -1,0 +1,11 @@
+# aider config for Gemma 4 31B on Ollama Cloud (study tool, not part of submission/)
+model: openai/gemma4:31b
+edit-format: diff
+map-tokens: 1024
+auto-commits: false
+gitignore: false
+check-update: false
+analytics-disable: true
+show-model-warnings: false
+chat-history-file: .aider.chat.history.md
+input-history-file: .aider.input.history
