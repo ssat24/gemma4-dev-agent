@@ -3,7 +3,5 @@ description: Read-only. Input = issue text + the repo_mapper output. Returns an 
 model: gemma-4-31b-it-qat-w4a16-ct
 instruction: !include architect.md
 output_key: plan
-tools:
-  - run_command
-  - read_file
+tools: []
 generate_content_config: !include sampling.yaml

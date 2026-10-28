@@ -1,4 +1,4 @@
-# Per-task budgets sized for the 12 h total run (~120 tasks): 28 calls / 8 min, most tasks stop early.
+# Per-task budgets for the 12 h total run (~120 tasks): 40 calls (mapper+architect count) / 10 min. Measured 3.2 min mean -> ~7.4 h projected.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 40

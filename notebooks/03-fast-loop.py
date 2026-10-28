@@ -232,13 +232,18 @@ def run_stage(instruction, request, tool_names, label):
     model = cfg.MODEL or client.models.list().data[0].id
     schemas = [t for t in TOOL_SCHEMAS if t["function"]["name"] in tool_names]
     msgs = [{"role": "system", "content": instruction}, {"role": "user", "content": request}]
+    nudges = 0
     for _ in range(SUB_MAX_TURNS):
-        resp = client.chat.completions.create(model=model, messages=msgs, tools=schemas,
+        resp = client.chat.completions.create(model=model, messages=msgs, **({"tools": schemas} if schemas else {}),
                                               max_tokens=cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA)
         m = resp.choices[0].message
         calls = [c.model_dump() for c in m.tool_calls or []]
         msgs.append({"role": "assistant", "content": m.content or "", **({"tool_calls": calls} if calls else {})})
         if not calls:
+            if not (m.content or "").strip() and nudges < 2:     # empty final turn: ask for the answer (like the harness nudge)
+                nudges += 1
+                msgs.append({"role": "user", "content": "Stop using tools. Write your final answer now, in the required format."})
+                continue
             print(f"\n   ↳ [{label}] {(m.content or '')[:400]}")
             return m.content or ""
         for c in m.tool_calls:
@@ -332,7 +337,7 @@ def ensure_test_env():
         return offline_test_env()
     else:
         cmd = (f"uv venv -q --python 3.12 {VENV} && uv pip install -q --python {VENV}/bin/python -e {REPO} "
-               f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
+               f"'pytest<9.2' dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
                f"'pygments==2.20.0' 'pytest-timeout==2.1.0' 'starlette<1'")   # rich: 2.21 changes colors (harness wheels have 2.20)
         # pytest-timeout: harness Dockerfile.sandbox has it (repos set `timeout =`; filterwarnings=error turns the unknown
         # option into an error). starlette>=1 warns "use httpx2" on TestClient import = error under filterwarnings=error
@@ -366,7 +371,7 @@ def offline_test_env():
         if ".git" not in f.parts:
             reqs += [ln.strip() for ln in f.read_text(errors="replace").splitlines()
                      if ln.strip() and not ln.strip().startswith(("#", "-"))]
-    reqs += ["pytest", "httpx", "anyio<4.15", "wrapt", "pytest-timeout==2.1.0", "starlette<1", "pygments==2.20.0", "py", "attrs"]   # timeout/starlette: see local branch
+    reqs += ["pytest<9.2", "httpx", "anyio<4.15", "wrapt", "pytest-timeout==2.1.0", "starlette<1", "pygments==2.20.0", "py", "attrs"]   # timeout/starlette: see local branch
     norm = lambda x: re.sub(r"[-_.]+", "-", x).lower()
     have = {norm(f.name.split("-")[0]) for w in cfg.WHEELS.split(":") for f in Path(w).glob("*.whl")}
     reqs = [re.sub(r"\[.*?\]", "", r) for r in reqs]                 # extras pull packages with no wheel
