@@ -1,12 +1,9 @@
-# Root agent: single LlmAgent, budget-fit workflow (research/autoprompt). No skills, no graph tools.
+# Aider-style flow (SequentialAgent): repo_mapper --repo_map--> architect --plan--> editor (+ verifier tool).
+# Main prompt = prompts/system.md (small, has {plan}) + harness rules, via prompts/harness_rules.md. See research/autoprompt.
 name: swe_agent
-model: gemma-4-31b-it-qat-w4a16-ct
-instruction: !include prompts/harness_rules.md
-tools:
-  - run_command
-  - read_file
-  - edit_file
-  - write_file
-  - get_status
-  - submit_patch
-generate_content_config: !include configs/sampling.yaml
+agent_class: SequentialAgent
+description: Aider-style map, plan, edit, verify.
+sub_agents:
+  - config_path: sub_agents/repo_mapper.yaml
+  - config_path: sub_agents/architect.yaml
+  - config_path: editor.yaml
