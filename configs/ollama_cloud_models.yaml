@@ -1,0 +1,7 @@
+# LOCAL ONLY. Ollama Cloud hosted gemma4:31b. Needs OLLAMA_API_KEY in env.
+# Use: MODELS_YAML=configs/ollama_cloud_models.yaml scripts/run_local_eval.sh <task>
+models:
+  gemma-4-31b-it-qat-w4a16-ct:
+    path: openai/gemma4:31b
+    api_base: https://ollama.com/v1
+    api_key: ${OLLAMA_API_KEY}
