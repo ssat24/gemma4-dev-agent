@@ -25,6 +25,14 @@ __pycache__/
 # prompt optimizer outputs (task-specific content)
 research/candidates/
 research/gepa_run*/
+research/nav/gepa_runs/
+research/nav/*.log
 research/opt_log.tsv
 research/confirm.tsv
-research/dspy_gepa_best.json
+research/prompt_opt/dspy_gepa_best.json
+research/autoprompt/results.tsv
+research/autoprompt/kaggle.tsv
+research/autoprompt/STORY.md
+research/baselines/
+.claude/scheduled_tasks.*
+.aider*

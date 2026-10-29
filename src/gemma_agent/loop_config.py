@@ -39,19 +39,26 @@ API_KEY = ("EMPTY" if ON_KAGGLE else "ollama" if BACKEND.startswith("local") els
 MODEL = os.environ.get("LLM_MODEL") or (None if ON_KAGGLE else BACKENDS[BACKEND][1])  # None = first model listed
 EXTRA = {} if ON_KAGGLE else {"reasoning_effort": "high"}  # Ollama: thinking on (vLLM: chat template does it)
 
+def env_num(name, default):
+    """Env override for a budget/sampling knob (kaggle_eval.sh sets them from a bundle). Unset = default."""
+    v = os.environ.get(name)
+    return default if v in (None, "") else type(default)(v)
+
+
 # --- Generation (harness GenerationConstraints)
-MAX_TOKENS = 16384          # max_output_tokens. min 1, max 32768, harness default 16384
+MAX_TOKENS = env_num("MAX_TOKENS", 16384)          # max_output_tokens. min 1, max 32768, harness default 16384
+SAMPLING = {k.lower(): float(os.environ[k]) for k in ("TEMPERATURE", "TOP_P") if os.environ.get(k)}  # unset = server default
 CONTEXT_LIMIT = 32768       # vLLM max_model_len = prompt + thinking + output. Fixed; warn at 90%
 RETRIES = 5                 # transient 429/5xx retries. Harness ModelRetryPlugin = 5
 
 # --- Task budget (eval_config.yaml `evaluation:`; we use the harness inference.py defaults)
-MAX_TOOL_CALLS = 100        # max_tool_calls. min 1, no max; inference.py default 100 (sample 10: never use)
-MAX_TURNS = 500             # max_turns (LLM calls). min 1, max 500 (LoopAgent cap); default 500
-MAX_TIME_MIN = 60           # max_time_minutes, agent loop only (setup excluded). min >0; default 60 (sample 1)
+MAX_TOOL_CALLS = env_num("MAX_TOOL_CALLS", 100)        # max_tool_calls. min 1, no max; inference.py default 100 (sample 10: never use)
+MAX_TURNS = env_num("MAX_TURNS", 500)             # max_turns (LLM calls). min 1, max 500 (LoopAgent cap); default 500
+MAX_TIME_MIN = env_num("MAX_TIME_MIN", 60)           # max_time_minutes, agent loop only (setup excluded). min >0; default 60 (sample 1)
 MAX_NUDGES = 3              # turns in a row without a tool call; stop after the 3rd. Fixed in harness
 
 # --- Tool limits (HarnessLimits; the task prompt tells the model these exact numbers)
-CMD_TIMEOUT = 300           # seconds per run_command (timeout_seconds). min 1; default 300. Timeout ≠ session end
+CMD_TIMEOUT = env_num("CMD_TIMEOUT", 300)           # seconds per run_command (timeout_seconds). min 1; default 300. Timeout ≠ session end
 MAX_OUT = 5000              # chars of command stdout/stderr and diff output. Fixed
 MAX_FILE_LINES = 150        # lines per read_file call. Fixed
 MAX_FILE_CHARS = 10000      # chars per read_file call. Fixed

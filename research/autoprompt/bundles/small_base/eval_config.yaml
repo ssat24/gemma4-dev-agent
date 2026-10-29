@@ -1,0 +1,6 @@
+# Per-task budgets sized for the 12 h total run (~120 tasks): 28 calls / 8 min, most tasks stop early.
+evaluation:
+  timeout_seconds: 240
+  max_tool_calls: 28
+  max_time_minutes: 8
+  max_turns: 80

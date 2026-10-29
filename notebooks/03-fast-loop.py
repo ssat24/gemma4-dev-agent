@@ -123,6 +123,21 @@ def edit_file(filepath, old_string, new_string, allow_multiple=False):
     return ok(filepath=filepath, replacements=n, diff=cut(sh(f"git diff -- '{p.relative_to(REPO)}'").stdout))
 
 
+def unescape_cloud_args(args):
+    """Ollama Cloud only: ~30% of multi-line edit_file args arrive with literal '\\n' (backslash-n) instead of real
+    newlines, so old_string never matches (Kaggle vLLM sends real newlines). Undo it only when the original old_string
+    is not in the file and the unescaped one is, so real backslash-n in source code is never touched."""
+    fix = lambda s: s.replace("\\n", "\n").replace("\\t", "\t").replace('\\"', '"') if isinstance(s, str) else s
+    old = args.get("old_string")
+    try:
+        text = resolve(args.get("filepath", "")).read_text()
+    except Exception:
+        return args
+    if isinstance(old, str) and old not in text and fix(old) != old and fix(old) in text:
+        return {**args, "old_string": fix(old), "new_string": fix(args.get("new_string"))}
+    return args
+
+
 def write_file(filepath, content):
     p = resolve(filepath)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +193,109 @@ TOOL_SCHEMAS = [
            ["skill_name", "file_path"]),
     schema("submit_patch", "Submit your changes. Call once when the fix is done and tested.", {}, []),
 ]
+if os.environ.get("NO_SKILL_TOOL"):                 # bundle without skills: hide run_skill_script from the model
+    TOOLS.pop("run_skill_script")
+    TOOL_SCHEMAS = [t for t in TOOL_SCHEMAS if t["function"]["name"] != "run_skill_script"]
+
+
+# Aider-style bundles (BUNDLE_DIR=<bundle> with agent_class SequentialAgent): earlier stages run as short read-only
+# loops, each output goes into state[output_key]; the last stage is the main Agent, its instruction filled from state.
+# agent_tool refs (tools: - agent_tool: {config_path}) become tools that run a nested loop and return its final text.
+SUB_MAX_TURNS = int(os.environ.get("SUB_MAX_TURNS", 12))
+STAGE_STEPS = 0                                       # tool calls spent in stages/sub-agents, added to the budget
+
+
+def _include_loader(base):
+    import yaml
+
+    class L(yaml.SafeLoader):
+        pass
+
+    def inc(loader, node):
+        p = (Path(base) / loader.construct_scalar(node)).resolve()
+        return yaml.load(p.read_text(), Loader=_include_loader(p.parent)) if p.suffix in (".yaml", ".yml") else p.read_text()
+
+    L.add_constructor("!include", inc)
+    return L
+
+
+def load_agent(path):
+    import yaml
+    path = Path(path)
+    return yaml.load(path.read_text(), Loader=_include_loader(path.parent)), path.parent
+
+
+def run_stage(instruction, request, tool_names, label):
+    """Nested agent loop: own prompt, tool subset. Returns its final text."""
+    global STAGE_STEPS
+    client = OpenAI(base_url=cfg.URL, api_key=cfg.API_KEY, max_retries=cfg.RETRIES)
+    model = cfg.MODEL or client.models.list().data[0].id
+    schemas = [t for t in TOOL_SCHEMAS if t["function"]["name"] in tool_names]
+    msgs = [{"role": "system", "content": instruction}, {"role": "user", "content": request}]
+    nudges = 0
+    for _ in range(SUB_MAX_TURNS):
+        resp = client.chat.completions.create(model=model, messages=msgs, **({"tools": schemas} if schemas else {}),
+                                              max_tokens=cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA)
+        m = resp.choices[0].message
+        calls = [c.model_dump() for c in m.tool_calls or []]
+        msgs.append({"role": "assistant", "content": m.content or "", **({"tool_calls": calls} if calls else {})})
+        if not calls:
+            if not (m.content or "").strip() and nudges < 2:     # empty final turn: ask for the answer (like the harness nudge)
+                nudges += 1
+                msgs.append({"role": "user", "content": "Stop using tools. Write your final answer now, in the required format."})
+                continue
+            print(f"\n   ↳ [{label}] {(m.content or '')[:400]}")
+            return m.content or ""
+        for c in m.tool_calls:
+            STAGE_STEPS += 1
+            try:
+                a = json.loads(c.function.arguments or "{}")
+                if cfg.BACKEND == "cloud":
+                    a = unescape_cloud_args(a)
+                res = TOOLS[c.function.name](**a)
+            except Exception as e:
+                res = err(type(e).__name__, str(e))
+            print(f"   ↳ [{label}] {c.function.name}({c.function.arguments[:120]})")
+            msgs.append({"role": "tool", "tool_call_id": c.id, "content": res})
+    return "(ran out of turns) " + (msgs[-2].get("content") or "")
+
+
+def add_agent_tool(config_path, base):
+    raw, _ = load_agent(Path(base) / config_path)
+    names = [t for t in raw.get("tools", []) if isinstance(t, str)]
+    TOOLS[raw["name"]] = lambda request, _r=raw, _n=names: ok(result=run_stage(_r["instruction"], request, _n, _r["name"]))
+    TOOL_SCHEMAS.append(schema(raw["name"], raw.get("description", ""), {"request": {
+        "type": "string", "description": "Everything the sub-agent needs: issue text and prior results."}}, ["request"]))
+
+
+BUNDLE_DIR = Path(os.environ["BUNDLE_DIR"]) if os.environ.get("BUNDLE_DIR") else None
+STAGES, EDITOR = [], None
+if BUNDLE_DIR:
+    _root, _ = load_agent(BUNDLE_DIR / "agent.yaml")
+    _refs = [load_agent(BUNDLE_DIR / r["config_path"])[0] | {"_dir": (BUNDLE_DIR / r["config_path"]).parent}
+             for r in _root.get("sub_agents", [])]
+    STAGES, EDITOR = _refs[:-1], _refs[-1]
+    for _t in EDITOR.get("tools", []):                 # editor's agent_tools (e.g. verifier)
+        if isinstance(_t, dict):
+            add_agent_tool(_t["agent_tool"]["config_path"], EDITOR["_dir"])
+    _names = {t for t in EDITOR.get("tools", []) if isinstance(t, str)} | {
+        Path(t["agent_tool"]["config_path"]).stem for t in EDITOR.get("tools", []) if isinstance(t, dict)}
+    TOOL_SCHEMAS = [t for t in TOOL_SCHEMAS if t["function"]["name"] in _names]
+
+
+def fill(text, state):
+    for k, v in state.items():
+        text = text.replace("{" + k + "}", v)
+    return text
+
+
+def run_stages(first_user_message):
+    """Run the pre-stages; return the editor's filled instruction (the dynamic prompt)."""
+    state = {}
+    for st in STAGES:
+        out = run_stage(fill(st["instruction"], state), first_user_message, st.get("tools", []), st["name"])
+        state[st.get("output_key", st["name"])] = out
+    return fill(EDITOR["instruction"], state)
 
 
 def source(f):
@@ -216,16 +334,77 @@ def ensure_test_env():
         return
     print("creating test env (first run only)...")
     if cfg.WHEELS:                                 # offline (Kaggle): only the competition wheels
-        cmd = (f"{sys.executable} -m venv {VENV} && {VENV}/bin/pip install -q --no-index "
-               f"--find-links {cfg.WHEELS} -e {REPO} pytest httpx 'anyio<4.15'")
+        return offline_test_env()
     else:
         cmd = (f"uv venv -q --python 3.12 {VENV} && uv pip install -q --python {VENV}/bin/python -e {REPO} "
-               f"pytest dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
-               f"'pygments==2.20.0'")                # rich render tests: 2.21 changes colors (harness wheels have 2.20)
+               f"'pytest<9.2' dirty-equals inline-snapshot httpx python-multipart orjson typer 'anyio<4.15' "
+               f"'pygments==2.20.0' 'pytest-timeout==2.1.0' 'starlette<1'")   # rich: 2.21 changes colors (harness wheels have 2.20)
+        # pytest-timeout: harness Dockerfile.sandbox has it (repos set `timeout =`; filterwarnings=error turns the unknown
+        # option into an error). starlette>=1 warns "use httpx2" on TestClient import = error under filterwarnings=error
         if (REPO / "requirements-dev.txt").exists():  # e.g. requests: pytest-httpbin, trustme
             cmd += f" && cd {REPO} && uv pip install -q --python {VENV}/bin/python -r requirements-dev.txt"  # `-e .` = repo
     r = sh(cmd, cwd=WORK)
     assert r.returncode == 0, r.stderr
+
+
+def offline_test_env():
+    """Kaggle (no internet, python has no ensurepip): venv without pip, filled from the competition wheels like
+    the harness sandbox/setup.py: repo deps that exist as wheels (transitive deps missing from the wheelhouse, e.g.
+    typing-inspection, are copied from the kernel's own site-packages), then setup.py --fast-path (workspace .pth +
+    harness pytest.ini/conftest.py, committed into the baseline like the harness does)."""
+    import importlib.metadata
+    import re
+    import shlex
+    import tomllib
+    pip = (f"{sys.executable} -m pip --python {VENV}/bin/python install -q --no-index "
+           + " ".join(f"--find-links {w}" for w in cfg.WHEELS.split(":")))
+    reqs, name = [], ""
+    if (REPO / "pyproject.toml").exists():
+        pyproj = tomllib.loads((REPO / "pyproject.toml").read_text())
+        proj, poetry = pyproj.get("project", {}), pyproj.get("tool", {}).get("poetry", {})
+        name = re.sub(r"[-_.]+", "-", proj.get("name") or poetry.get("name", "")).lower()
+        reqs += proj.get("dependencies", []) + [d for g in proj.get("optional-dependencies", {}).values() for d in g]
+        reqs += [d for g in pyproj.get("dependency-groups", {}).values() for d in g if isinstance(d, str)]  # PEP 735
+        poetry_deps = [poetry.get("dependencies", {}), *(g.get("dependencies", {}) for g in poetry.get("group", {}).values())]
+        reqs += [k for deps in poetry_deps for k in deps if k.lower() != "python"]                           # names only
+    for f in REPO.glob("**/requirements*.txt"):
+        if ".git" not in f.parts:
+            reqs += [ln.strip() for ln in f.read_text(errors="replace").splitlines()
+                     if ln.strip() and not ln.strip().startswith(("#", "-"))]
+    reqs += ["pytest<9.2", "httpx", "anyio<4.15", "wrapt", "pytest-timeout==2.1.0", "starlette<1", "pygments==2.20.0", "py", "attrs"]   # timeout/starlette: see local branch
+    norm = lambda x: re.sub(r"[-_.]+", "-", x).lower()
+    have = {norm(f.name.split("-")[0]) for w in cfg.WHEELS.split(":") for f in Path(w).glob("*.whl")}
+    reqs = [re.sub(r"\[.*?\]", "", r) for r in reqs]                 # extras pull packages with no wheel
+    reqs = sorted({r for r in reqs if norm(re.split(r"[\s\[<>=!~;]", r)[0]) in have - {name}})   # only what has a wheel
+    q = lambda xs: " ".join(shlex.quote(x) for x in xs)
+    r = sh(f"{sys.executable} -m venv --without-pip {VENV}", cwd=WORK)
+    assert r.returncode == 0, r.stderr
+    if sh(f"{pip} {q(reqs)}", cwd=WORK).returncode != 0:      # a requirement has no wheel: install what resolves
+        for req in reqs:
+            if sh(f"{pip} {q([req])}", cwd=WORK).returncode != 0:
+                sh(f"{pip} --no-deps {q([req])}", cwd=WORK)
+    site = next((VENV / "lib").glob("python*/site-packages"))
+    for _ in range(3):                                         # copy still-missing deps from the kernel's python
+        chk = sh(f"{sys.executable} -m pip --python {VENV}/bin/python check", cwd=WORK).stdout
+        missing = set(re.findall(r"requires ([A-Za-z0-9_.-]+)[^,\n]*, which is not installed", chk))
+        if not missing:
+            break
+        for m in missing:
+            try:
+                d = importlib.metadata.distribution(m)
+            except importlib.metadata.PackageNotFoundError:
+                continue
+            for f in d.files or []:
+                src = Path(d.locate_file(f))
+                if src.is_file() and "__pycache__" not in f.parts:
+                    (site / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(src, site / f)
+    setup = cfg.DATA_DIR / "sandbox" / "setup.py"
+    if setup.exists():
+        r = sh(f"{VENV}/bin/python {setup} --fast-path --workspace {REPO}", cwd=WORK)
+        print(r.stdout[-300:], r.stderr[-300:])
+        sh("git add -A && git -c user.name=dev -c user.email=dev@local commit -qm harness-config --allow-empty "
+           "&& git tag -f baseline")
 
 
 def git_patch():
@@ -246,6 +425,26 @@ def grade(row):
     return passed, r.stdout + r.stderr, test_files
 
 
+def regression(patch):
+    """Dev only: tests that passed before the agent's edit must still pass (the harness also checks PASS_TO_PASS).
+    Runs the repo's tests/ dir with the patch; if anything fails, re-runs those ids on the baseline.
+    Returns the ids that fail ONLY with the patch (a too-broad change). Hidden tests are not applied here."""
+    if not patch or not (REPO / "tests").is_dir():
+        return []
+    cmd = f"timeout 900 {VENV}/bin/python -m pytest -q -p no:cacheprovider --tb=no -rfE -W ignore::DeprecationWarning "
+    def failed(out):
+        return sorted({ln.split(" - ")[0].split(" ", 1)[1] for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))})
+    after = failed(sh(cmd + "tests", timeout=1000).stdout)
+    if not after:
+        return []
+    sh("git stash push -u -q")                       # back to baseline
+    try:
+        before = set(failed(sh(cmd + " ".join(f"'{i}'" for i in after), timeout=1000).stdout))
+    finally:
+        sh("git stash pop -q")
+    return [i for i in after if i not in before]
+
+
 # %% Agent
 @dataclass
 class Agent:
@@ -263,14 +462,14 @@ class Agent:
         """One model turn = one Langfuse generation (input messages, thinking, tool calls, tokens, cost)."""
         self.turns += 1
         gen = self.run.child(name="choose-next-action", as_type="generation", model=self.model,
-                             input=self.messages[:], model_parameters={"max_tokens": cfg.MAX_TOKENS, **cfg.EXTRA},
+                             input=self.messages[:], model_parameters={"max_tokens": cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA},
                              metadata={"turn": self.turns, "steps_so_far": self.steps, "tools": list(TOOLS)})
         t0 = time.time()
         try:
             for wait in (30, 60, 120, 0):                   # outages outlast the SDK's short retries
                 try:
                     resp = self.client.chat.completions.create(model=self.model, messages=self.messages,
-                                                               tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.EXTRA)
+                                                               tools=TOOL_SCHEMAS, max_tokens=cfg.MAX_TOKENS, **cfg.SAMPLING, **cfg.EXTRA)
                     break
                 except (APIConnectionError, APITimeoutError) as e:
                     if not wait:
@@ -317,6 +516,8 @@ class Agent:
         t0 = time.time()
         try:
             args = json.loads(c.function.arguments or "{}")
+            if cfg.BACKEND == "cloud":
+                args = unescape_cloud_args(args)
             result = TOOLS[c.function.name](**args)
         except Exception as e:
             args, result = c.function.arguments, err(type(e).__name__, str(e))
@@ -366,13 +567,18 @@ def start_agent(row):
     """New conversation + Langfuse trace. Logs everything the model starts with: config, prompt, tools, issue."""
     client = OpenAI(base_url=cfg.URL, api_key=cfg.API_KEY, max_retries=cfg.RETRIES)
     model = cfg.MODEL or client.models.list().data[0].id
+    global SYSTEM
+    user_msg = task_prompt(row)
+    if EDITOR:                                          # aider-style: map -> plan -> editor prompt built from them
+        SYSTEM = run_stages(user_msg)
     messages = [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": task_prompt(row)},
+        {"role": "user", "content": user_msg},
     ]
     config = dict(task=cfg.TASK, difficulty=cfg.DIFFICULTY, backend=cfg.BACKEND, repo=row.repo, base_commit=row.base_commit, llm_url=cfg.URL, model=model,
                   max_tool_calls=cfg.MAX_TOOL_CALLS, max_turns=cfg.MAX_TURNS, max_time_min=cfg.MAX_TIME_MIN,
                   max_tokens=cfg.MAX_TOKENS, cmd_timeout=cfg.CMD_TIMEOUT, max_out=cfg.MAX_OUT, extra=cfg.EXTRA,
+                  sampling=cfg.SAMPLING,
                   versions=VERSIONS)
     run = Run(cfg.TASK, VERSIONS).start(row.problem_statement, metadata={   # tools keyed by name: SDK drops lists
         **config, "system_prompt": SYSTEM, "tools": {t["function"]["name"]: t["function"] for t in TOOL_SCHEMAS}})
@@ -381,7 +587,7 @@ def start_agent(row):
     run.log("tools", schemas=TOOL_SCHEMAS)
     run.log("user", content=messages[1]["content"])
     print("llm:", cfg.URL, "model:", model, "\ntrace:", run.url)
-    return Agent(client, model, run, messages)
+    return Agent(client, model, run, messages, steps=STAGE_STEPS)
 
 
 # %% Load task + fresh workspace (re-run before a new agent run)
@@ -408,6 +614,8 @@ print(patch or "(empty patch)")
 # %% Grade, close the trace, cost
 passed, test_out, test_files = grade(row)
 print(test_out[-3000:], "\n✅ PASS" if passed else "\n❌ FAIL")
+broke = regression(patch)
+print("REGRESSION:", f"{len(broke)} new failures: {broke[:5]}" if broke else "none")
 if agent:
     run = agent.run
     run.log("patch", chars=len(patch), diff=patch)
@@ -417,6 +625,7 @@ if agent:
     run.log("tokens", **tokens)
     run.finish(patch or "(empty patch)", comment=test_out[-500:], scores={
         "hidden-tests-pass": passed,                          # BOOLEAN: all hidden tests green
+        "no-regression": not broke,                           # BOOLEAN: no existing test broken by the patch
         "tests-passed": tests["passed"],                      # NUMERIC: counts from the pytest summary
         "tests-failed": tests["failed"] + tests["errors"],    # errors = collection/import failures
         "steps-taken": agent.steps,                           # tool calls

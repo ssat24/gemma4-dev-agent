@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Aider: how it works (with a real run)</title>
+<style>
+:root{--bg:#0f1419;--card:#1a212b;--ink:#e6edf3;--mut:#8b98a5;--a:#58a6ff;--g:#3fb950;--o:#d29922;--r:#f85149;--p:#bc8cff;--line:#30363d}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fa;--card:#fff;--ink:#1f2328;--mut:#59636e;--line:#d0d7de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,Segoe UI,sans-serif;padding:28px;max-width:1100px;margin:auto}
+h1{margin:0 0 4px}h2{margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.sub{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+svg text{font:13px sans-serif;fill:var(--ink)}svg .m{fill:var(--mut);font-size:11px}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.5}.b-a{stroke:var(--a)}.b-g{stroke:var(--g)}.b-o{stroke:var(--o)}.b-p{stroke:var(--p)}
+.arr{stroke:var(--mut);stroke-width:1.5;fill:none;marker-end:url(#h)}
+.step{display:flex;gap:12px;margin:8px 0}.n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--a);color:#fff;text-align:center;line-height:28px;font-weight:700}
+pre{background:#0d1117;color:#e6edf3;border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;margin:6px 0}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;color:#fff}.ok{background:var(--g)}.bad{background:var(--r)}.warn{background:var(--o)}
+.add{color:var(--g)}.del{color:var(--r)}
+</style></head><body>
+<h1>How Aider works</h1>
+<div class="sub">Model: gemma4:31b on Ollama Cloud · Task: fastapi_13207 · Based on a real run on 2026-10-27 (logs in Langfuse, session <code>aider-fastapi_13207</code>)</div>
+
+<h2>1. Architecture</h2>
+<div class="card">
+<svg viewBox="0 0 1040 560" width="100%" role="img" aria-label="Aider architecture">
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b98a5"/></marker></defs>
+<rect class="box b-g" x="10" y="20" width="150" height="60" rx="8"/><text x="85" y="46" text-anchor="middle">You (terminal)</text><text class="m" x="85" y="64" text-anchor="middle">/add  /run  /diff  chat</text>
+<rect x="190" y="10" width="640" height="470" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="6 4"/><text class="m" x="200" y="28">AIDER PROCESS</text>
+<rect class="box" x="210" y="45" width="150" height="55" rx="8"/><text x="285" y="70" text-anchor="middle">IO / prompt</text><text class="m" x="285" y="88" text-anchor="middle">reads input, shows output</text>
+<rect class="box" x="400" y="45" width="170" height="55" rx="8"/><text x="485" y="70" text-anchor="middle">Commands</text><text class="m" x="485" y="88" text-anchor="middle">/add /drop /test /undo</text>
+<rect class="box b-a" x="270" y="140" width="310" height="140" rx="10"/><text x="425" y="162" text-anchor="middle" font-weight="700">CODER (diff format)</text>
+<text class="m" x="285" y="184">builds the prompt, in this order:</text>
+<text x="285" y="202">1 system + edit-format rules + examples</text><text x="285" y="218">2 repo map (signatures only)</text>
+<text x="285" y="234">3 read-only files (ISSUE.txt)</text><text x="285" y="250">4 editable files (full text)</text><text x="285" y="266">5 chat history  6 your message</text>
+<rect class="box b-p" x="620" y="140" width="190" height="95" rx="8"/><text x="715" y="162" text-anchor="middle">RepoMap</text><text class="m" x="715" y="180" text-anchor="middle">tree-sitter: defs + refs</text><text class="m" x="715" y="195" text-anchor="middle">file graph + PageRank</text><text class="m" x="715" y="210" text-anchor="middle">fit into --map-tokens</text><text class="m" x="715" y="225" text-anchor="middle">cache: .aider.tags.cache</text>
+<rect class="box" x="210" y="330" width="170" height="55" rx="8"/><text x="295" y="355" text-anchor="middle">LiteLLM</text><text class="m" x="295" y="373" text-anchor="middle">provider adapter</text>
+<rect class="box b-o" x="420" y="330" width="190" height="75" rx="8"/><text x="515" y="352" text-anchor="middle">Edit parser</text><text class="m" x="515" y="370" text-anchor="middle">find SEARCH/REPLACE blocks</text><text class="m" x="515" y="385" text-anchor="middle">exact → loose → fuzzy match</text><text class="m" x="515" y="399" text-anchor="middle">apply to files</text>
+<rect class="box" x="640" y="330" width="170" height="75" rx="8"/><text x="725" y="352" text-anchor="middle">Lint / Test</text><text class="m" x="725" y="370" text-anchor="middle">--test-cmd or /run</text><text class="m" x="725" y="385" text-anchor="middle">errors go back to model</text>
+<rect class="box" x="210" y="505" width="200" height="45" rx="8"/><text x="310" y="525" text-anchor="middle">Repo copy /tmp/aider_task</text><text class="m" x="310" y="541" text-anchor="middle">git: /diff, /undo</text>
+<rect class="box b-g" x="500" y="505" width="230" height="45" rx="8"/><text x="615" y="525" text-anchor="middle">Ollama Cloud · gemma4:31b</text><text class="m" x="615" y="541" text-anchor="middle">OpenAI-compatible HTTPS</text>
+<rect class="box b-a" x="860" y="330" width="170" height="75" rx="8"/><text x="945" y="352" text-anchor="middle">Logs → Langfuse</text><text class="m" x="945" y="370" text-anchor="middle">.aider.llm.history</text><text class="m" x="945" y="385" text-anchor="middle">aider_to_langfuse.py</text>
+<path class="arr" d="M160 50H210"/><path class="arr" d="M360 72H400"/><path class="arr" d="M285 100V140"/><path class="arr" d="M485 100V140"/>
+<path class="arr" d="M620 190H580"/><path class="arr" d="M295 280V330"/><path class="arr" d="M380 357H410" /><path class="arr" d="M610 367H640"/>
+<path class="arr" d="M295 385L310 505"/><path class="arr" d="M330 400Q420 470 500 520"/><path class="arr" d="M515 405Q360 470 330 505"/>
+<path class="arr" d="M725 405Q700 440 600 280" stroke-dasharray="4 3"/><path class="arr" d="M810 367H860"/>
+<text class="m" x="305" y="318">messages</text><text class="m" x="395" y="350">reply</text><text class="m" x="690" y="440">failures → next turn</text>
+</svg></div>
+
+<h2>2. One turn of the loop</h2>
+<div class="card">
+<div class="step"><div class="n">1</div><div>You type a message. Coder builds the prompt (repo map + files + history).</div></div>
+<div class="step"><div class="n">2</div><div>LiteLLM sends it to Gemma 4 31B on Ollama Cloud. Reply is plain text.</div></div>
+<div class="step"><div class="n">3</div><div>Edit parser finds <code>SEARCH/REPLACE</code> blocks and applies them. No match → model is told and retries.</div></div>
+<div class="step"><div class="n">4</div><div>Optional lint/tests run. Failures are fed back as the next message.</div></div>
+<div class="step"><div class="n">5</div><div>You review with <code>/diff</code>, revert with <code>/undo</code>.</div></div>
+</div>
+
+<h2>3. Example: the real run on fastapi_13207</h2>
+<div class="card"><b>Issue:</b> computed fields are missing from the OpenAPI output schema when <code>separate_input_output_schemas=False</code>.<br>
+<span class="sub">Edit format shown to the model:</span>
+<pre>path/to/file.py
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH
+old lines (must match exactly)
+=======
+new lines
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</pre></div>
+<table>
+<tr><th>#</th><th>What happened</th><th>Aider part</th><th>Result</th></tr>
+<tr><td>1</td><td>Short chat questions ("which folder", "ls"): 3.6k–3.9k tokens each, no files in chat.</td><td>Coder (no files)</td><td><span class="tag ok">cheap</span></td></tr>
+<tr><td>2</td><td>Issue text pasted; <code>fastapi/routing.py</code> in chat → each turn ~60k tokens sent.</td><td>Coder: full files + repo map</td><td><span class="tag warn">heavy</span></td></tr>
+<tr><td>3</td><td>Model said <code>routing.py</code> already uses <code>mode="serialization"</code>; real fix is in the OpenAPI code. It guessed <code>fastapi/openapi.py</code> and asked: "please add it".</td><td>Model asks, human adds files</td><td><span class="tag warn">guessed wrong path</span></td></tr>
+<tr><td>4</td><td>It wrote a new test file <code>tests/test_computed_fields_openapi.py</code> as a SEARCH/REPLACE block with empty SEARCH. First time you declined, later it was created (47 lines).</td><td>Edit parser: new-file edit</td><td><span class="tag ok">applied</span></td></tr>
+<tr><td>5</td><td>It ran <code>pytest ...</code> via shell command; output "pytest not installed". Asked to <code>pip install pytest httpx</code>.</td><td>Shell command → chat</td><td><span class="tag bad">env not ready</span></td></tr>
+<tr><td>6</td><td>Final diff: only the new test file. <b>No source file in <code>fastapi/</code> was changed</b>, so the issue was <u>not resolved</u>.</td><td>Git diff</td><td><span class="tag bad">not solved</span></td></tr>
+</table>
+<div class="card"><b>Lessons for our agent</b>
+<ul>
+<li><b>Find files itself:</b> Aider relies on a human to add files. Our agent has no human, so the prompt must say "grep for the symbol, <code>read_file</code> it before editing".</li>
+<li><b>Don't guess paths:</b> verify a file exists before planning edits (the model invented <code>fastapi/openapi.py</code>; the real code is under <code>fastapi/openapi/</code> and <code>fastapi/_compat/</code>).</li>
+<li><b>Fix the source first, not tests:</b> the model spent turns on a test file and left the bug alone. Add a rule: "change non-test code first".</li>
+<li><b>Context cost:</b> whole files at 60k tokens/turn will not fit our 32k limit; show signatures first, read ranges of ≤150 lines.</li>
+<li><b>Test env:</b> check the test command works before relying on it (here pytest was missing).</li>
+<li><b>Exact-match edits:</b> copy old lines verbatim from <code>read_file</code> output (Aider's SEARCH rule).</li>
+</ul></div>
+
+<h2>4. Aider vs our harness</h2>
+<table>
+<tr><th></th><th>Aider</th><th>Our ADK harness</th></tr>
+<tr><td>Find files</td><td>Repo map; human adds files</td><td>Model calls grep / read_file</td></tr>
+<tr><td>Edit</td><td>Parse SEARCH/REPLACE from text</td><td>Model calls <code>edit_file</code> tool</td></tr>
+<tr><td>Run tests</td><td>Aider runs and feeds errors back</td><td>Model calls <code>run_command</code></td></tr>
+<tr><td>Bad edit</td><td>Built-in retry message</td><td>Model must notice</td></tr>
+<tr><td>Control</td><td>Fixed loop in code</td><td>Model decides; 28 calls, 8 min</td></tr>
+</table>
+<p class="sub">Source: <code>docs/diagrams/aider_architecture.html</code> · generated from the aider session log</p>
+</body></html>

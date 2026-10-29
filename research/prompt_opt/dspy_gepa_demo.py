@@ -1,7 +1,7 @@
 """DSPy GEPA demo: optimize a prompt that labels why an agent run failed.
 
 Toy data (made-up, generic trajectories). Same idea as failure_digest.py in program.md.
-Run: .venv/bin/python research/dspy_gepa_demo.py
+Run: .venv/bin/python research/prompt_opt/dspy_gepa_demo.py
 """
 import os
 from typing import Literal
@@ -87,4 +87,4 @@ if __name__ == "__main__":
 
     print(f"\nAFTER val acc: {score(best):.1f}%")
     print("AFTER prompt:\n" + best.signature.instructions)
-    best.save("research/dspy_gepa_best.json")
+    best.save("research/prompt_opt/dspy_gepa_best.json")
