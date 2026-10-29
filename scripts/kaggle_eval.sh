@@ -65,15 +65,19 @@ if gold:
     env, prompt = {"GOLD": "1"}, b"gold"
 else:
     ev = yaml.safe_load((bundle / "eval_config.yaml").read_text())["evaluation"]
-    sm = yaml.safe_load((bundle / "configs" / "sampling.yaml").read_text())
+    flow = "SequentialAgent" in (bundle / "agent.yaml").read_text()          # aider-style flow: sub_agents/ + editor prompt
+    sm = yaml.safe_load(next(bundle.glob("*/sampling.yaml")).read_text())
     env = {"MAX_TOOL_CALLS": ev["max_tool_calls"], "MAX_TIME_MIN": ev["max_time_minutes"], "MAX_TURNS": ev["max_turns"],
            "CMD_TIMEOUT": ev["timeout_seconds"], "MAX_TOKENS": sm["max_output_tokens"],
            "TEMPERATURE": sm["temperature"], "TOP_P": sm["top_p"]}
     agent = bundle / "agent.yaml"
     if not agent.exists() or "run_skill_script" not in agent.read_text():
         env["NO_SKILL_TOOL"] = "1"                    # bundle has no skills: hide run_skill_script
-    prompt = (bundle / "prompts/system.md").read_bytes()
+    prompt = ((bundle / "sub_agents/harness_rules.md") if flow else (bundle / "prompts/system.md")).read_bytes()
 env = {k: str(v) for k, v in env.items()}
+bundle_files = {}
+if not gold and flow:
+    bundle_files = {str(f.relative_to(bundle)): b64(f.read_bytes()) for f in bundle.rglob("*") if f.is_file() and f.suffix in (".yaml", ".md")}
 tasks = [[json.loads(ln)["instance_id"], s] for s in splits.split(",")
          for ln in (root / "research/nav/data" / f"{s}.jsonl").read_text().splitlines() if ln.strip()]
 ok = root / "research/autoprompt/gradeable.txt"
@@ -87,6 +91,7 @@ if only:
 src = root / "src/gemma_agent"
 mods = {f"gemma_agent.{n}": b64((src / f"{n}.py").read_bytes()) for n in ("loop_config", "loop_tracing")}
 print("# ───── constants embedded by scripts/kaggle_eval.sh (bundle, task ids, loop modules) ─────")
+print(f"BUNDLE_FILES_B64 = {bundle_files!r}")
 print(f"EVAL_ENV = {env!r}\nTASKS = {tasks!r}\nPROMPT_B64 = {b64(prompt)!r}")
 print(f"MODS_B64 = {mods!r}\nFAST_LOOP_B64 = {b64((root / 'notebooks/03-fast-loop.py').read_bytes())!r}")
 print(f"WORKER_B64 = {b64((root / 'scripts/kaggle_eval_worker.py').read_bytes())!r}\nPAR = {int(os.environ.get('PAR') or (4 if gold else 6))}")
@@ -125,7 +130,7 @@ while :; do
   status="$(kaggle kernels status "$KERNEL" 2>&1 | tail -1)"
   echo "$(date +%H:%M:%S) $status"
   case "$status" in
-    *[Cc]omplete*|*[Ee]rror*|*[Cc]ancel*) break ;;
+    *[Cc]omplete*|*COMPLETE*|*[Ee]rror*|*ERROR*|*[Cc]ancel*|*CANCEL*) break ;;
   esac
   sleep 120
 done

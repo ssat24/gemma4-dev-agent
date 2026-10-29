@@ -19,6 +19,11 @@ for _name, _code in MODS_B64.items():
 (PKG / "fast_loop.py").write_bytes(_b64.b64decode(FAST_LOOP_B64))
 (PKG / "worker.py").write_bytes(_b64.b64decode(WORKER_B64))
 (PKG / "prompt.md").write_bytes(_b64.b64decode(PROMPT_B64))
+for _rel, _code in BUNDLE_FILES_B64.items():              # aider-style flow bundle (SequentialAgent + sub_agents/)
+    (PKG / "bundle" / _rel).parent.mkdir(parents=True, exist_ok=True)
+    (PKG / "bundle" / _rel).write_bytes(_b64.b64decode(_code))
+if BUNDLE_FILES_B64:
+    os.environ["BUNDLE_DIR"] = str(PKG / "bundle")
 ENV = {**os.environ, "AGENT_PROMPT": str(PKG / "prompt.md"), "EVAL_FAST_LOOP": str(PKG / "fast_loop.py"),
        "EVAL_RES": str(RES), "PYTHONPATH": str(PKG), "PYTHONUNBUFFERED": "1"}
 RESULTS, TASK_OUT = OUT / "results.jsonl", OUT / "tasks"

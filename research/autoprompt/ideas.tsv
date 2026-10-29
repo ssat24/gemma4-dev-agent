@@ -8,3 +8,6 @@ I6	config	temperature 0.2 -> 1.0	ablation: temp moves 0-3 tasks (noise)	idea
 I7	prompt	GEPA nav_v1 generic rules: trace entry point -> low-level util, check callers (refs), fully qualified symbols, rank core logic over compat/util files	GEPA val 0.784 -> 0.815 (+0.03, inside 31B noise); its "domain guidance" names FastAPI/get_openapi/_compat = overfit, dropped	idea (callers rule already in v4)	
 I8	config	repo-ast skill on for E4B	nav seed uses it; unknown effect on full agent	idea
 I9	config	thinking_budget 4096 -> 2048 (E4B: faster, fewer cut-offs)	ablation 2048 = +2/129 (noise)	idea
+I20	pipeline	flow_v2: mapper hard limit 3 calls; editor edits as FIRST call, by call 8; fallback if plan empty	3 EMPTY (12 stage calls, 0 patch) + 3 CAP of 23 fails in aider_flow r6	running	
+I21	control	v4_c40: v4 at 40 calls/10 min, equal budget to aider_flow	flow +3 vs v4 could be budget only	running	
+I22	pipeline	flow_v3: panel on fastapi_14266 -> premise-check gate (editor), sibling-first mapper, architect ASSUMES flag + user-style CHECK, independent verifier evidence	3 of 4 panelists: agent invented an API, circular repro, ~19 calls wasted, verifier ran its own script	running	
