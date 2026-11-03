@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +19,8 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from gemma_agent import monitor  # LangWatch traces/evals; no-op without LANGWATCH_API_KEY
 _spec = importlib.util.spec_from_file_location("run_cloud", ROOT / "research/autoprompt/run_cloud.py")
 run_cloud = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(run_cloud)          # reuse bundle_env() (budgets, sampling, prompt wiring)
@@ -60,11 +63,14 @@ def main():
     logs.mkdir(parents=True)
     print(f"bundle={bundle.name} backend={a.backend} tasks={len(tasks)} par={a.par} out={out}", flush=True)
     rows = []
+    monitor.init()
     with ThreadPoolExecutor(a.par) as pool:
         for r in pool.map(lambda t: run_task(t, env, logs, work), tasks):
             rows.append(r)
             with (out / "results.jsonl").open("a") as f:
                 f.write(json.dumps(r) + "\n")
+            monitor.record_task(bundle.name, r["instance_id"], stop={"reason": r["stop"], "steps": r["calls"]},
+                                passed=r["passed"], patch_chars=r["patch_chars"], tests=r["tests"], backend=a.backend)
             print(f"{'PASS' if r['passed'] else 'fail'}  {r['instance_id']:22} calls={r['calls']} "
                   f"min={r['minutes']} stop={r['stop']} patch={r['patch_chars']}", flush=True)
     n = sum(r["passed"] for r in rows)
