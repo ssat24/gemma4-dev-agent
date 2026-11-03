@@ -31,7 +31,8 @@ ON_KAGGLE = bool(os.environ.get("LLM_URL"))  # set by scripts/kaggle_fast_loop_h
 # BACKEND=cloud: big model on Ollama Cloud (default). BACKEND=local: small model on local ollama (fast, free, weaker)
 BACKENDS = {"cloud": ("https://ollama.com/v1", "gemma4:31b"),
             "local": ("http://localhost:11434/v1", "gemma4-e4b-32k"),       # scripts/setup_local_ollama.sh: e4b + 32k ctx
-            "local-e2b": ("http://localhost:11434/v1", "gemma4-e2b-32k")}   # setup_local_ollama.sh gemma4:e2b gemma4-e2b-32k
+            "local-e2b": ("http://localhost:11434/v1", "gemma4-e2b-32k"),   # setup_local_ollama.sh gemma4:e2b gemma4-e2b-32k
+            "local-mlx": ("http://localhost:11434/v1", "gemma4-e4b-mlx-32k")}  # setup_local_ollama.sh gemma4:e4b-mlx gemma4-e4b-mlx-32k (Apple MLX weights, cooler)
 # Small Model Prize (docs/small_model_prize.md): local/local-e2b = the E4B/E2B small track, cloud = the 31B main track
 BACKEND = "kaggle" if ON_KAGGLE else os.environ.get("BACKEND", "cloud")
 URL = os.environ.get("LLM_URL") or BACKENDS[BACKEND][0]

@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.
 
 # %% Knobs (env wins, so the same file works from the shell and from an editor; re-run the Setup cell after a change)
 os.environ.setdefault("TASK", "fastapi_14372")    # medium: make Depends()/Security() hashable
-os.environ.setdefault("BACKEND", "local")         # local = gemma4-e4b-32k, local-e2b = E2B, cloud = 31B
+os.environ.setdefault("BACKEND", "local")         # local = gemma4-e4b-32k (GGUF), local-mlx = gemma4-e4b-mlx-32k (MLX, cooler), local-e2b = E2B, cloud = 31B
 # os.environ["AGENT_PROMPT"] = str(ROOT / "prompts" / "e4b.md")   # try a small-model prompt (default: submission/prompts/harness_rules.md)
 
 # %% Pre-flight: local ollama up and the model pulled
 if os.environ["BACKEND"].startswith("local"):
-    want = {"local": "gemma4-e4b-32k", "local-e2b": "gemma4-e2b-32k"}[os.environ["BACKEND"]]
+    want = {"local": "gemma4-e4b-32k", "local-e2b": "gemma4-e2b-32k", "local-mlx": "gemma4-e4b-mlx-32k"}[os.environ["BACKEND"]]
     try:
         with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=5) as r:
             have = [m["name"].split(":")[0] for m in json.load(r)["models"]]

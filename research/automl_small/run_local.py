@@ -26,7 +26,7 @@ _spec.loader.exec_module(run_cloud)          # reuse bundle_env() (budgets, samp
 def run_task(task, env, logs, work):
     t0 = time.time()
     log = logs / f"{task}.log"
-    e = {**os.environ, **env, "TASK": task, "BACKEND": "local", "FAST_WORK": str(work / task)}
+    e = {**os.environ, **env, "TASK": task, "FAST_WORK": str(work / task)}
     subprocess.run([str(ROOT / ".venv/bin/python"), "-u", str(ROOT / "notebooks/04-e4b-task.py")],
                    env=e, stdout=log.open("w"), stderr=subprocess.STDOUT, cwd=ROOT, timeout=20 * 60)
     text = log.read_text(errors="replace")
@@ -47,16 +47,18 @@ def main():
     ap.add_argument("bundle", type=Path)
     ap.add_argument("--tasks", type=Path, required=True)
     ap.add_argument("--par", type=int, default=1)
+    ap.add_argument("--backend", default="local-mlx", help="local-mlx (default, MLX) | local (GGUF) | local-e2b")
     a = ap.parse_args()
     bundle = a.bundle.resolve()
     env = run_cloud.bundle_env(bundle)
+    env["BACKEND"] = a.backend
     if not Path(env["AGENT_PROMPT"]).exists():       # submission layout: prompt lives in prompts/, not sub_agents/
         env["AGENT_PROMPT"] = str(bundle / "prompts" / "harness_rules.md")
     tasks = [t.strip() for t in a.tasks.read_text().splitlines() if t.strip()]
     out = ROOT / "results" / "automl_small" / f"{bundle.name}_{datetime.now():%Y%m%d_%H%M%S}"
     logs, work = out / "logs", Path("/tmp/automl_small") / bundle.name
     logs.mkdir(parents=True)
-    print(f"bundle={bundle.name} backend=local tasks={len(tasks)} par={a.par} out={out}", flush=True)
+    print(f"bundle={bundle.name} backend={a.backend} tasks={len(tasks)} par={a.par} out={out}", flush=True)
     rows = []
     with ThreadPoolExecutor(a.par) as pool:
         for r in pool.map(lambda t: run_task(t, env, logs, work), tasks):

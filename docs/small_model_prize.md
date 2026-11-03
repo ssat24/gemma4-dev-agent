@@ -13,7 +13,7 @@
 | Use | Alias (Kaggle rules page, 2026-10-30) | Local (ollama) |
 | --- | --- | --- |
 | Main track | `gemma-4-31b-it-qat-w4a16-ct` | cloud `gemma4:31b` |
-| Small track | `gemma-4-e4b-it-qat-w4a16-ct` | `gemma4-e4b-32k` (`BACKEND=local`) |
+| Small track | `gemma-4-e4b-it-qat-w4a16-ct` | `gemma4-e4b-mlx-32k` (`BACKEND=local-mlx`, default for AutoML; MLX, runs cooler) or `gemma4-e4b-32k` (`BACKEND=local`, GGUF) |
 | Small track | `gemma-4-e2b-it-qat-w4a16-ct` | `gemma4-e2b-32k` (`BACKEND=local-e2b`) |
 
 ## Resolved: allowed aliases
