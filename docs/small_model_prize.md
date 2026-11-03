@@ -10,18 +10,17 @@
 - **Deadline**: same as the main track.
 
 ## Model options
-| Use | Alias (harness registry, HARNESS_README §3.3) | Local (ollama) |
+| Use | Alias (Kaggle rules page, 2026-10-30) | Local (ollama) |
 | --- | --- | --- |
 | Main track | `gemma-4-31b-it-qat-w4a16-ct` | cloud `gemma4:31b` |
-| Small track | `gemma-4-e4b-it` | `gemma4-e4b-32k` (`BACKEND=local`) |
-| Small track | `gemma-4-e2b-it` | `gemma4-e2b-32k` (`BACKEND=local-e2b`) |
+| Small track | `gemma-4-e4b-it-qat-w4a16-ct` | `gemma4-e4b-32k` (`BACKEND=local`) |
+| Small track | `gemma-4-e2b-it-qat-w4a16-ct` | `gemma4-e2b-32k` (`BACKEND=local-e2b`) |
 
-## Conflict to resolve before building
-- Our `data/HARNESS_README.md` §3.2 says Kaggle scoring only allows `gemma-4-31b-it-qat-w4a16-ct`
-  (`ALLOWED_MODEL_NAMES`). `scripts/check_submission.sh` enforces that.
-- The prize says E2B/E4B are allowed. So the harness copy may be old, or the small-model alias differs
-  (maybe a quantized name like the 31B one). **Confirm the exact allowed alias on Kaggle** (new harness
-  wheel / discussion / starter notebook) before changing `check_submission.sh`.
+## Resolved: allowed aliases
+- Kaggle rules page "Model Selection, Budget, and Harness Rules" lists 31B, 12B, E4B, E2B (all `-qat-w4a16-ct`).
+  `scripts/check_submission.sh` `TRACK=small` allows E4B and E2B. The old `data/HARNESS_README.md` §3.2 is stale.
+- Build the small bundle with `TRACK=small scripts/build_submission.sh` (default E4B; `SMALL_MODEL=` to change).
+  It writes `build/submission_small.zip` and swaps the prompt to `prompts/system_small.md`.
 
 ## Plan
 - Only 2 final submissions: one 31B (main), one E4B (small prize). E4B > E2B unless E2B scores higher.
@@ -29,9 +28,9 @@
   stricter tool-call format rules, maybe a LoRA trained on good 31B trajectories.
 
 ## Task checklist
-- [ ] Confirm the allowed E2B/E4B alias + any new harness rules on Kaggle.
-- [ ] Add a `TRACK=small` option to `scripts/check_submission.sh` (allow only the confirmed alias).
-- [ ] Separate small-track bundle (own `agent.yaml` model line) without breaking the 31B bundle.
+- [x] Confirm the allowed E2B/E4B alias + any new harness rules on Kaggle (rules page, 2026-10-30).
+- [x] Add a `TRACK=small` option to `scripts/check_submission.sh` (allow only the confirmed alias).
+- [x] Separate small-track bundle (`build/submission_small/`, E4B model lines) without touching the 31B `submission/`.
 - [ ] Baseline: `BACKENDS="local local-e2b" scripts/bench_fast.sh <tasks>` with the current prompt.
 - [ ] Tune the prompt for the small model; compare E2B vs E4B, pick one.
 - [ ] Run on Kaggle vLLM with the real small model (fast loop `LLM_MODEL=...`).

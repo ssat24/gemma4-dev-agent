@@ -5,5 +5,4 @@ instruction: !include verifier.md
 tools:
   - run_command
   - read_file
-  - write_file
 generate_content_config: !include sampling.yaml

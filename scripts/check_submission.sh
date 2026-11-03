@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Enforce harness submission rules. Fails (exit 1) on any violation.
-# TRACK=main (default): 31B only. TRACK=small: E4B/E2B only (Small Model Prize). SUB=<dir> checks another bundle.
+# Kaggle rules page "Model Selection, Budget, and Harness Rules" (fetched 2026-10-30): 31B, 12B, E4B, E2B (all -qat-w4a16-ct); one model per submission.
+# TRACK=main (default): 31B. TRACK=mid: 12B. TRACK=small: E4B/E2B (Small Model Prize). SUB=<dir> checks another bundle.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUB="${SUB:-$ROOT/submission}"
 case "${TRACK:-main}" in
   main)  ALLOWED="gemma-4-31b-it-qat-w4a16-ct" ;;
+  mid)   ALLOWED="gemma-4-12b-it-qat-w4a16-ct" ;;
   small) ALLOWED="gemma-4-e4b-it-qat-w4a16-ct gemma-4-e2b-it-qat-w4a16-ct" ;;
-  *) echo "FAIL: TRACK must be main or small"; exit 1 ;;
+  *) echo "FAIL: TRACK must be main, mid or small"; exit 1 ;;
 esac
 fail=0
 err() { echo "FAIL: $*"; fail=1; }
