@@ -24,3 +24,10 @@ Task set: easy only (`research/tasks/small_easy.txt`). Harness: aider flow bundl
 - Prompt rule: "Before you use a field or attribute in a new line, `grep -n` that exact name in the repo. If it is not found, do not use it."
 - Prompt rule: "Write the expected value from the issue, then check the sign of your condition against one example from the issue."
 - Both are generic and contain no task names, so no leakage.
+
+## RF-1 candidate (grep-before-use + condition-direction rules) · DISCARD
+Result: 2/7 vs baseline 2/7 (+0). Same two passes (requests_7309, requests_7315).
+- Budget cap: 4 of 7 hit the 20-call cap (fastapi_14616, fastapi_15589, requests_7328, rich_2725). Baseline hit it on none.
+- New regression: requests_7328 (baseline 333 tests passing) ended at the cap with 0 tests run. An earlier log showed an IndentationError in sessions.py from the patch.
+- The grep rule costs calls before the edit lands. The condition-direction rule did not change any outcome.
+Decision: discard (keep rule needs +2). Bundle kept at bundles/RF-1 for the record.

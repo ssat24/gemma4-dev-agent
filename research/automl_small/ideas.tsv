@@ -4,3 +4,4 @@ S02	cloud unescape fix for literal \\n in edit args	config	EMPTY	keep (infra, no
 S03	fifty tool calls instead of 28 (v4_c50)	config	CAP	discard	-1 of 36, 2x time	results.tsv r2
 S04	aider flow: mapper -> architect (no tools) -> editor + verifier	pipeline	CAP	keep on 31B	17/40 vs 14/36 (v4)	results.tsv r6
 S05	E4B on fastapi_15661 (small bundle, first local run)	baseline	BEHAVIOUR	baseline	0/1	results/bench/20261104_014731 (NEW FILE never created; DISCUSSION_TEMPLATE loop)
+RF-1	grep-before-use + condition-direction rules	prompt	BEHAVIOUR	discard	+0 of 7 (MLX easy set)	research/automl_small/candidates/RF-1.diff
