@@ -1,0 +1,7 @@
+name: compactor
+description: No tools. Shrinks the repo_mapper output to the lines the issue needs, so the architect and editor spend fewer turns searching.
+model: gemma-4-e4b-it-qat-w4a16-ct
+instruction: !include compactor.md
+output_key: repo_map
+tools: []
+generate_content_config: !include sampling.yaml

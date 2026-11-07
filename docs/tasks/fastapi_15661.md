@@ -31,6 +31,6 @@ Names the agent can NOT know for sure: exact error strings, env var names. Use p
 ## Run only this task
 ```bash
 swegemma eval --tasks data/tasks.jsonl --snapshots-dir data/snapshots \
-  --submission-dir submission --results-dir results/fastapi_15661 \
+  --submission-dir submission --results-dir results/local_tasks/fastapi_15661 \
   --sandbox docker --task-id fastapi_15661
 ```

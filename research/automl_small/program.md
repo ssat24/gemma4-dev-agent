@@ -65,3 +65,63 @@ Each agent writes at most 2 candidates to `candidates/<ID>.diff`:
 ## Notes for the human
 - To change what the search tries: edit this file (for example, widen the editable surface, change MIN_GAIN, add a task set).
 - To read results: `ideas.tsv` (one row per idea), `failures.md` (why tasks failed), `results/automl_small/` (raw runs).
+
+## Big-model runtime gate (added for the 31B submission)
+- The last 31B submission failed on time. Rule: projected full run = 120 x (mean minutes + 0.5) / 60 must be < 10.5 h.
+- Kaggle 31B aider_flow (2026-10-29): mean 6.35 min -> ~13.7 h projected. 9 of 40 tasks stopped on `max_time`. INVALID under the gate.
+- Any candidate must report mean minutes and count of `max_time` stops. A candidate that does not lower time is not a KEEP for the 31B track, even if it passes more tasks.
+- Local MLX minutes are not the Kaggle minutes. Use them only to compare candidates with each other.
+
+## Idea list (human-editable: add or cross out lines here)
+| ID | Idea | Lever | Status |
+| --- | --- | --- | --- |
+| COMPACT-1 | Short commands: <=80 lines per read, one test file per run, no repeat of a passing run | prompt | proposed, next to test |
+| COMPACT-2 | Compact agent: a sub-agent that shrinks repo_mapper output before architect/editor (fewer tokens, fewer turns) | pipeline | proposed, needs this file to widen the surface |
+| FA-1 | Verifier runs the check snippet first | prompt | testing (local) |
+| GM-1 | Budget line 28 -> 20 calls | prompt | proposed |
+| GM-2 | Never stub out existing code to pass a check | prompt | proposed |
+| CT-1 | Delete the IF STUCK section | prompt | proposed |
+| CT-2 | Remove thinking_config from editor | config | proposed, weak: repo rules need thinking_budget |
+| FA-2 | Architect must not emit READ placeholder | prompt | proposed |
+| RF-1 | Grep-before-use rule | prompt | discarded (cap hits) |
+
+To add an idea: add a row, then `automl-idea-*` agents read it. To run a row: the judge picks one, `automl-runner` runs it.
+
+## Objective (human sets this; agents must obey it)
+Two stages, one change per iteration, in this order:
+1. **Minimum that fits.** Find the smallest working setup: pass the same tasks as the baseline with the lowest mean minutes and the fewest cap stops. Passing ground is never given up for speed. A candidate that drops a passing task is a DISCARD, even if faster.
+2. **Max score.** From the minimum, iterate one change at a time for more passes. Keep rule unchanged: +2 over the pinned baseline on the same tasks.
+
+The gate for the 31B submission is in the runtime section above (projected full run < 10.5 h). A setup that wins locally must also be measured on 31B cloud (`run_local.py --backend cloud`) before it counts for the submission.
+
+Benchmark and scoreboard: `research/automl_small/benchmark.md` (agents update it after each run; the human reads it).
+Pinned baseline: `research/automl_small/BASELINE_E4B_MLX.txt`. Do not change it without a human edit here.
+
+## Surface widened (human edit, for multi-file candidates)
+- A candidate may now be a DIRECTORY `candidates/<ID>/` of full files (new files allowed), overlaid on the base copy by `automl.py`. Example: `candidates/COMPACT-2/` adds a compactor sub-agent (`sub_agents/compactor.yaml`, `compactor.md`) and a new `agent.yaml`.
+- Still one IDEA per run. A directory candidate counts as one change (one new stage).
+- Still never: tests, task data, run_local.py, automl.py, monitor.py, submission/, reference/.
+
+## Call efficiency (new primary metric for the 31B cap problem)
+- Every 31B run so far ended at the 20-call cap. The score now depends on calls spent before the first real edit.
+- Report per run: passes, passes per call, calls before first edit, cap stops.
+- A candidate that keeps passes but cuts calls-before-edit is a KEEP candidate for the 31B track even without +2 on passes (the gate still applies).
+
+## Idea list additions
+| ID | Idea | Lever | Status |
+| --- | --- | --- | --- |
+| COMPACT-2 | Compactor sub-agent (no tools) between repo_mapper and architect: keeps only the lines the issue needs | pipeline (directory) | built, to test locally |
+| DYN-1 | Dynamic prompt per task: route by issue type (bug fix / new option / message change) and inject only that type's rules | prompt, pipeline | proposed, needs design |
+| CALL-1 | Edit-first budget: after the architect plan, the editor must edit before any read beyond the plan's lines | prompt | proposed |
+| LW-1 | Per-tool-call spans to LangWatch (calls-before-edit visible per run) | monitor | proposed, needs hook in 03-fast-loop tool dispatch |
+| MAP-1 | Repo-ast skill for the mapper (symbol index instead of grep) | pipeline | proposed |
+Idea search results: `research/automl_small/ideas_search.md` (background agent, pending).
+
+## Ideas from the search (research/automl_small/ideas_search.md), ranked
+| ID | Idea | Lever | Why | Status |
+| --- | --- | --- | --- | --- |
+| EDIT10 | Edit-by-call-10 deadline written as a prompt rule (0 extra calls) | prompt | caps are reached before the first edit | proposed, next to test |
+| READ100 | Read window of up to 100 lines | prompt | SWE-agent: 18.0% vs 12.7% full-file | proposed |
+| LINT1 | Syntax check after each edit | prompt | SWE-agent linter guard: 18.0% vs 15.0% | proposed |
+| LOC3 | Max 3 searches before the first edit | prompt | cuts localisation spend | proposed |
+| ARCH-SPEC | Architect outputs a strict edit spec | prompt | weak evidence for E4B | proposed, low priority |

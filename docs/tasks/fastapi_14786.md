@@ -33,6 +33,6 @@ Traps for the agent:
 scripts/run_local_eval.sh fastapi_14786
 # or
 swegemma eval --tasks data/tasks.jsonl --snapshots-dir data/snapshots \
-  --submission-dir submission --results-dir results/fastapi_14786 \
+  --submission-dir submission --results-dir results/local_tasks/fastapi_14786 \
   --sandbox docker --task-id fastapi_14786
 ```

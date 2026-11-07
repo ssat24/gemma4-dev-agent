@@ -1,0 +1,9 @@
+# Aider-style flow + compactor (COMPACT-2): repo_mapper --> compactor (no tools) --> architect --> editor.
+name: swe_agent
+agent_class: SequentialAgent
+description: Map, compact, plan, edit, verify.
+sub_agents:
+  - config_path: sub_agents/repo_mapper.yaml
+  - config_path: sub_agents/compactor.yaml
+  - config_path: sub_agents/architect.yaml
+  - config_path: editor.yaml

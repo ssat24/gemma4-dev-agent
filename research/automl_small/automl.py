@@ -33,10 +33,15 @@ def passes(run_dir: Path):
     return sum(bool(r["passed"]) for r in rows), len(rows), rows
 
 
+PIN = AUTO / "BASELINE_E4B_MLX.txt"   # one line: the run dir of the pinned E4B MLX baseline
+
+
 def latest_baseline():
-    runs = sorted((ROOT / "results/automl_small").glob("base_*"))
-    runs = [r for r in runs if (r / "results.jsonl").exists()]
-    return runs[-1] if runs else None
+    """Pinned E4B MLX baseline (never 'latest', so 31B runs cannot become the baseline)."""
+    if not PIN.exists():
+        return None
+    run = ROOT / PIN.read_text().strip()
+    return run if (run / "results.jsonl").exists() else None
 
 
 def log_idea(idea_id, change, base_pass, cand_pass, n, status):
@@ -58,8 +63,9 @@ def main():
     a = ap.parse_args()
 
     diff = AUTO / "candidates" / f"{a.idea_id}.diff"
-    if not diff.exists():
-        sys.exit(f"no candidate diff: {diff}")
+    overlay = AUTO / "candidates" / a.idea_id          # multi-file candidate: a directory of full files
+    if not diff.exists() and not overlay.is_dir():
+        sys.exit(f"no candidate diff or overlay dir: {diff} / {overlay}")
     base_run = a.baseline or latest_baseline()
     if not base_run:
         sys.exit("no baseline run: run run_local.py on bundles/base first")
@@ -68,10 +74,14 @@ def main():
     cand = AUTO / "bundles" / a.idea_id
     shutil.rmtree(cand, ignore_errors=True)
     shutil.copytree(BEST, cand)
-    r = subprocess.run(["patch", "-p1", "-d", str(cand), "-i", str(diff)], capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"patch failed:\n{r.stdout}{r.stderr}")
-    print(f"applied {diff.name} to {cand.relative_to(ROOT)}")
+    if overlay.is_dir():
+        shutil.copytree(overlay, cand, dirs_exist_ok=True)   # full files win over the base copy (new files allowed)
+        print(f"overlaid {overlay.name}/ onto {cand.relative_to(ROOT)}")
+    else:
+        r = subprocess.run(["patch", "-p1", "-d", str(cand), "-i", str(diff)], capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit(f"patch failed:\n{r.stdout}{r.stderr}")
+        print(f"applied {diff.name} to {cand.relative_to(ROOT)}")
 
     subprocess.run([str(ROOT / ".venv/bin/python"), str(AUTO / "run_local.py"), str(cand),
                     "--tasks", str(TASKS), "--backend", "local-mlx"], check=False)

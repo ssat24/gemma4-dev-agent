@@ -1,0 +1,10 @@
+--- a/prompts/harness_rules.md
++++ b/prompts/harness_rules.md
+@@ -4,6 +4,7 @@
+ - Budget: about 28 tool calls. Whatever is edited when it ends is graded. No edit = score 0.
+ - Never edit tests: `tests/`, `test_*.py`, `conftest.py`. Scratch files only in /tmp.
+ - Never run the whole test suite. Never repeat a call that just failed.
++- Keep each command short: at most 80 lines per `read_file`, `sed -n` ranges only, and one test file per run. A run that passed is not repeated.
+ 
+ # LOOP (work like a pair programmer: map, read, edit, run, fix)
+ 1. MAP. From the issue copy every exact name, string, option and default. One `run_command` with several searches:

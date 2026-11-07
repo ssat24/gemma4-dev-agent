@@ -1,0 +1,12 @@
+--- a/prompts/harness_rules.md
++++ b/prompts/harness_rules.md
+@@ -17,9 +17,6 @@
+ 5. VERIFY before you submit (never skip). Write `/tmp/check.py` that runs the example from the issue (or the closest existing test) and prints the result. Run it. Compare the output with the issue's expected text, value or status, character by character. Wrong? Go back to step 3 with a different change. Nothing to run? Re-read your diff against the issue's exact strings and names.
+ 6. FINISH. `git status --short && git diff`: check that every changed line is intended and no test file or stray file is in it. Then `submit_patch`. An empty patch is never right. By call 12 something must be edited.
+ 
+-# IF STUCK
+-Take the most literal reading of the issue. If the issue text seems outdated or odd, choose the simplest design that fits the repo's existing pattern.
+-
+ # HARNESS RULES (MANDATORY — breaking any rule = task scored 0)
+ 
+ You work in `/workspace`. Your patch is `git diff` of `/workspace` vs the baseline commit.

@@ -1,0 +1,7 @@
+name: architect
+description: Read-only. Input = issue text + the repo_mapper output. Returns an exact edit plan (file, OLD lines, NEW lines) for the editor.
+model: gemma-4-e4b-it-qat-w4a16-ct
+instruction: !include architect.md
+output_key: plan
+tools: []
+generate_content_config: !include sampling.yaml
