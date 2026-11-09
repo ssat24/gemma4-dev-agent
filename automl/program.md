@@ -101,7 +101,7 @@ Solve the easy tasks first (`difficulty` column of `task_classes.csv`; dev = eas
 
 ## Failure tags, registry and review
 
-`score.py show` tags every unresolved task (several tags allowed). **Primary** = first match in this order: `env_blocked`, `bad_edit`, `too_much_iteration`, `wrong_tool_selection`, `understanding_failure`, `wrong_fix`. `patch_hygiene` is secondary only (recorded, never primary). An unedited tree (`agent_patch_size == 0`) is `too_much_iteration` if the budget ran out, else `understanding_failure`, or `env_blocked` if tests could not run.
+`score.py show` tags every unresolved task (several tags allowed). **Primary** = first match in this order: `env_blocked`, `bad_edit`, `too_much_iteration`, `wrong_tool_selection`, `tool_format_leak`, `understanding_failure`, `wrong_fix`. `patch_hygiene` is secondary only (recorded, never primary); `tool_format_leak` is secondary too unless the patch is empty with budget left. An unedited tree (`agent_patch_size == 0`) is `too_much_iteration` if the budget ran out, else `understanding_failure`, or `env_blocked` if tests could not run.
 
 | Tag | Meaning | Detected by | Lever hint |
 |---|---|---|---|
@@ -109,6 +109,7 @@ Solve the easy tasks first (`difficulty` column of `task_classes.csv`; dev = eas
 | `bad_edit` | the edit is broken | `SyntaxError` / `IndentationError` in the test log, truncated tool call, patch did not apply | L1 small edits, L2 max_output_tokens |
 | `too_much_iteration` | budget ran out or loop | `tool_calls >= 28`, or duration >= 95% of 8 min, or same command 3+ times, or first edit after call 14 | L1 edit-first, L3 |
 | `wrong_tool_selection` | tool misuse / rule break | graph tool call, full-suite pytest, path outside `/workspace`, `pip install`, test file touched | L1 explicit rule, L4 tools list |
+| `tool_format_leak` | tool call written as text, not a native call (turn wasted, nudge burnt) | `call:name{` / `<tool_call|>` in the run log or agent steps; primary only if patch empty and budget left | L1 TOOLFMT, L2 TEMP1 |
 | `understanding_failure` | misread the issue | empty patch with budget left, or patch touches none of the gold files (stored as yes/no only) | L1 restate issue, L4 sub-agent |
 | `patch_hygiene` (secondary) | junk in patch | scratch/repro files or config files (`conftest.py`, `pytest.ini`, `pyproject.toml`) in the patch | L1 `/tmp` rule |
 | `wrong_fix` | right file, tests fail | non-empty patch, overlaps gold files, tests fail, no other primary tag | L1, L2 thinking_budget, L4 |

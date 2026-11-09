@@ -15,10 +15,12 @@ import shlex
 import sys
 from pathlib import Path
 
-PRIMARY_TAGS = ["env_blocked", "bad_edit", "too_much_iteration", "wrong_tool_selection",
+PRIMARY_TAGS = ["env_blocked", "bad_edit", "too_much_iteration", "wrong_tool_selection", "tool_format_leak",
                 "understanding_failure", "wrong_fix"]  # precedence order; the first match is the primary tag
-SECONDARY_TAGS = ["patch_hygiene"]  # detected and kept in `tags`, never chosen as primary
-TAGS = PRIMARY_TAGS + SECONDARY_TAGS
+# tool_format_leak is primary only for an empty patch with budget left (see tag_task); in any other failed
+# task it is a secondary tag. patch_hygiene is always secondary.
+SECONDARY_TAGS = ["tool_format_leak", "patch_hygiene"]  # detected and kept in `tags`, never chosen as primary
+TAGS = PRIMARY_TAGS + ["patch_hygiene"]
 # Import roots that belong to the repo under test. A missing module under one of these is a task failure
 # (the fix may create it); a missing module anywhere else is the sandbox's fault (env_blocked).
 OWN_IMPORT_ROOTS = {"fastapi", "rich", "requests", "httpx", "tests", "docs_src", "scripts", "conftest", "utils"}
@@ -46,10 +48,14 @@ IMPORT_ALIASES = {"yaml": "pyyaml", "pil": "pillow", "dateutil": "python_dateuti
                   "attr": "attrs", "jose": "python_jose", "multipart": "python_multipart", "jwt": "pyjwt",
                   "dotenv": "python_dotenv", "markdown_it": "markdown_it_py", "_pytest": "pytest",
                   "pydantic_core": "pydantic_core", "sklearn": "scikit_learn", "cv2": "opencv_python"}
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+LEAK_CALL_RE = re.compile(r"call:[a-z_]+\{")
+LEAK_OPEN = "<|tool_call>"
+LEAK_MARK = "tool_call|>"
 RUN_DIR_RE = re.compile(r"/automl/(v\d+)/([^/_]+)_[^/]*/?$")
 RUN_FIELDS = ["tier", "results_dir", "passed", "n", "pass_ids", "mean_min", "p90_min", "max_time_stops",
               "call_cap_stops", "empty_patches", "calls_before_edit", "tokens_k", "fail_tags"]
-FAIL_FIELDS = ["task", "repo", "difficulty", "primary_tag", "all_tags", "version", "tier", "run"]
+FAIL_FIELDS = ["task", "repo", "difficulty", "primary_tag", "all_tags", "version", "tier", "run", "tool_leaks"]
 DEV_FAMILY = {"dev1", "dev2", "dev"}
 
 
@@ -248,6 +254,35 @@ def pytest_full_suite(cmd):
     return False
 
 
+def count_leaks(text):
+    """Number of tool calls written as plain text (`<tool_call|>call:name{...}<tool_call|>`) in `text`.
+
+    ANSI codes are stripped and wrapped lines joined first, so a marker split by the terminal wrap still
+    matches. Only a count is kept, never the text."""
+    text = ANSI_RE.sub("", text or "").replace("\r", "").replace("\n", "")
+    n = len(LEAK_CALL_RE.findall(text))
+    if n:
+        return n
+    n = text.count(LEAK_OPEN)
+    if n:
+        return n
+    return (text.count(LEAK_MARK) + 1) // 2  # open + close marker per leaked call
+
+
+def trace_agent_text(trace):
+    """Concatenated text of every agent step message in a trace (used only for leak counting)."""
+    parts = []
+    for step in (trace or {}).get("steps") or []:
+        if isinstance(step, dict) and step.get("source") == "agent" and isinstance(step.get("message"), str):
+            parts.append(step["message"] + "\n")
+    return "".join(parts)
+
+
+def tool_leaks(rdir, tid, trace):
+    """Leak count for a task: the larger of the run-log count and the trace assistant-text count."""
+    return max(count_leaks(read_text(Path(rdir) / "logs" / f"{tid}.log")), count_leaks(trace_agent_text(trace)))
+
+
 def norm_cmd(cmd):
     return re.sub(r"\s+", " ", re.sub(r"\d+", "0", cmd.lower())).strip()
 
@@ -272,10 +307,12 @@ def collection_bad_edit(log, own_roots):
     return False
 
 
-def tag_task(row, rdir, calls, gold, max_calls, max_min, env_static=False):
-    """Return the ordered tag list for an unresolved task (empty for resolved).
+def tag_task(row, rdir, calls, gold, max_calls, max_min, env_static=False, leaks=0):
+    """Return the ordered tag list for an unresolved task (empty for resolved). tags[0] is the primary tag.
 
-    env_static: the task's tests need a module with no wheel (see StaticEnv); env_blocked whatever the agent did."""
+    env_static: the task's tests need a module with no wheel (see StaticEnv); env_blocked whatever the agent did.
+    leaks: tool calls the model wrote as plain text. tool_format_leak is primary when the task ended with an
+    empty patch while budget was left (it replaces understanding_failure there), else secondary."""
     if row.get("resolved"):
         return []
     tid = row.get("instance_id")
@@ -308,18 +345,24 @@ def tag_task(row, rdir, calls, gold, max_calls, max_min, env_static=False):
         tags.add("wrong_tool_selection")
     src = {p for p in paths if not is_test_path(p)}
     gold_set = gold.get(tid)
+    budget_left = ((row.get("tool_calls") or 0) < max_calls
+                   and (row.get("duration_seconds") or 0) < 0.95 * max_min * 60)
+    leak_primary = leaks >= 1 and size == 0 and budget_left
+    if leaks >= 1:
+        tags.add("tool_format_leak")
     if size == 0:
-        if not tags & {"too_much_iteration", "env_blocked"}:
+        if not tags & {"too_much_iteration", "env_blocked"} and not leak_primary:
             tags.add("understanding_failure")
     elif gold_set and paths and not (src & gold_set):
         tags.add("understanding_failure")
     if (any(HYGIENE_NEW.search(os.path.basename(p)) for p in new_files)
             or any(os.path.basename(p) in HYGIENE_CFG for p in paths)):
         tags.add("patch_hygiene")
-    if not tags - set(SECONDARY_TAGS):
-        # non-empty patch, overlaps gold (or gold unknown), no primary tag matched (patch_hygiene may be present)
+    if not tags - ({"patch_hygiene"} | (set() if leak_primary else {"tool_format_leak"})):
+        # non-empty patch, overlaps gold (or gold unknown), no primary tag matched (secondary tags may be present)
         tags.add("wrong_fix")
-    return [t for t in TAGS if t in tags]
+    out = [t for t in PRIMARY_TAGS if t in tags and (t != "tool_format_leak" or leak_primary)]
+    return out + [t for t in SECONDARY_TAGS if t in tags and t not in out]
 
 
 # ---------- scoring ----------
@@ -338,11 +381,12 @@ def score_run(rdir, root):
         fm = trace.get("final_metrics") if isinstance(trace, dict) else None
         if isinstance(fm, dict):
             tokens += fm.get("total_tokens") or 0
+        leaks = tool_leaks(rdir, tid, trace)
         tags = tag_task(row, rdir, calls, gold, max_calls, max_min,
-                        env_static=not row.get("resolved") and senv.blocked(tid))
+                        env_static=not row.get("resolved") and senv.blocked(tid), leaks=leaks)
         tasks.append({"id": tid, "resolved": bool(row.get("resolved")), "minutes": (row.get("duration_seconds") or 0) / 60,
                       "tool_calls": row.get("tool_calls") or 0, "cbe": first_edit_index(calls),
-                      "tags": tags, "primary": next((x for x in tags if x in PRIMARY_TAGS), None),
+                      "tags": tags, "primary": tags[0] if tags else None, "tool_leaks": leaks,
                       "dur": row.get("duration_seconds") or 0, "patch": row.get("agent_patch_size") or 0})
     n = len(tasks)
     durs = sorted(t["dur"] for t in tasks)
@@ -382,11 +426,11 @@ def fmt_show(res, version, tier, with_tasks):
              ("fail_tags", tags)]
     lines = ["---"] + [f"{k + ':':<19}{v}" for k, v in items]
     if with_tasks:
-        lines += ["", f"{'id':<20}{'resolved':<10}{'min':<7}{'calls':<7}{'pre_edit':<10}{'primary':<24}tags"]
+        lines += ["", f"{'id':<20}{'resolved':<10}{'min':<7}{'calls':<7}{'pre_edit':<10}{'primary':<24}{'leaks':<7}tags"]
         for t in res["tasks"]:
             lines.append(f"{t['id']:<20}{str(t['resolved']).lower():<10}{t['minutes']:<7.1f}{t['tool_calls']:<7}"
                          f"{'-' if t['cbe'] is None else t['cbe']:<10}{t['primary'] or '-':<24}"
-                         f"{','.join(t['tags']) or '-'}")
+                         f"{t.get('tool_leaks', 0):<7}{','.join(t['tags']) or '-'}")
     return "\n".join(lines)
 
 
@@ -410,7 +454,8 @@ def update_meta(root, version, rdir, tier, res):
     key = rel_to_root(rdir, root)
     rec = {"tier": tier, "results_dir": key}
     rec.update({k: res[k] for k in RUN_FIELDS[2:]})
-    rec["per_task"] = {t["id"]: {"resolved": t["resolved"], "primary": t["primary"], "tags": t["tags"]}
+    rec["per_task"] = {t["id"]: {"resolved": t["resolved"], "primary": t["primary"], "tags": t["tags"],
+                                "tool_leaks": t.get("tool_leaks", 0)}
                        for t in res["tasks"]}
     for i, r in enumerate(runs):
         if isinstance(r, dict) and r.get("results_dir") == key:
@@ -474,9 +519,12 @@ def failure_rows(root, metas=None):
                 continue
             run = os.path.basename(str(r.get("results_dir") or "").rstrip("/"))
             tier = str(r.get("tier") or "")
+            pt = r.get("per_task") if isinstance(r.get("per_task"), dict) else {}
             for tid, prim, tags in run_failures(r):
                 tid = str(tid)
-                rows.append([tid, tid.split("_")[0], diff.get(tid, ""), prim, ",".join(tags), ver, tier, run])
+                leaks = (pt.get(tid) or {}).get("tool_leaks")  # absent in old meta.json files
+                rows.append([tid, tid.split("_")[0], diff.get(tid, ""), prim, ",".join(tags), ver, tier, run,
+                             "" if leaks is None else leaks])
     rows.sort(key=lambda x: (x[5], x[6], x[7], x[0]))
     return rows
 
@@ -531,12 +579,14 @@ def cmd_failures(a, root):
     else:
         label = "all versions"
     prims = {}  # task -> primary tags seen in scope
-    hygiene = set()  # failed tasks in scope carrying a secondary tag
+    hygiene, leakers = set(), set()  # failed tasks in scope carrying a secondary tag
     for _v, r in scope:
         for tid, prim, tags in run_failures(r):
             prims.setdefault(tid, []).append(prim)
             if "patch_hygiene" in tags:
                 hygiene.add(tid)
+            if "tool_format_leak" in tags and prim != "tool_format_leak":
+                leakers.add(tid)
     group = {tid: dominant_tag(p) for tid, p in prims.items()}
     by_tag = {}
     for tid, tag in group.items():
@@ -555,7 +605,7 @@ def cmd_failures(a, root):
         lv = [diff.get(t, "") for t in ids]
         lines.append(f"{tag:<23}{len(ids):<7}{len(ids) / total:<7.2f}{lv.count('easy'):<6}"
                      f"{lv.count('medium'):<5}{lv.count('hard'):<6}{','.join(ids[:3])}")
-    lines.append(f"secondary tags (not primary): patch_hygiene={len(hygiene)}")
+    lines.append(f"secondary tags (not primary): patch_hygiene={len(hygiene)} tool_format_leak={len(leakers)}")
     lines.append("env_blocked (excluded from focus): " + (", ".join(sorted(by_tag.get("env_blocked", []))) or "-"))
     vers, allp = {}, {}
     for ver, runs in metas:

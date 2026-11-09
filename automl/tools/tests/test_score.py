@@ -46,7 +46,12 @@ def make_run(rdir, tasks, command="--max-tool-calls 28 --max-time-minutes 8"):
             (rdir / "patches" / f"{tid}.patch").write_text(t["patch"])
         if "log" in t:
             (rdir / "test_outputs" / f"{tid}.log").write_text(t["log"])
+        if "runlog" in t:
+            (rdir / "logs").mkdir(exist_ok=True)
+            (rdir / "logs" / f"{tid}.log").write_text(t["runlog"])
         steps = [{"step_id": 1, "source": "user", "message": "hi"}]
+        if "agent_text" in t:
+            steps.append({"step_id": 99, "source": "agent", "message": t["agent_text"]})
         for i, (name, args, obs) in enumerate(calls):
             step = {"step_id": i + 2, "source": "agent",
                     "tool_calls": [{"tool_call_id": f"c{i}", "function_name": name, "arguments": args}]}
@@ -287,7 +292,7 @@ class Tags(Base):
         self.assertEqual(tags, ["env_blocked", "bad_edit", "too_much_iteration", "wrong_tool_selection",
                                 "understanding_failure", "patch_hygiene"])
         self.assertEqual(score.PRIMARY_TAGS, ["env_blocked", "bad_edit", "too_much_iteration",
-                                              "wrong_tool_selection", "understanding_failure", "wrong_fix"])
+                                              "wrong_tool_selection", "tool_format_leak", "understanding_failure", "wrong_fix"])
         self.assertNotIn("patch_hygiene", score.PRIMARY_TAGS)
         self.assertEqual(self.tag(patch=OTHER_PATCH, log="", calls=calls)[0], "wrong_tool_selection")
         self.assertEqual(self.tag(patch=OTHER_PATCH, log="", size=0)[0], "understanding_failure")
@@ -322,7 +327,7 @@ class Meta(Base):
         self.assertEqual((rec["tier"], rec["passed"], rec["n"], rec["pass_ids"]), ("dev", 1, 2, ["t1"]))
         self.assertEqual(rec["fail_tags"], {"understanding_failure": 1})
         self.assertEqual(rec["per_task"]["t2"], {"resolved": False, "primary": "understanding_failure",
-                                                 "tags": ["understanding_failure"]})
+                                                 "tags": ["understanding_failure"], "tool_leaks": 0})
         self.assertIsNone(rec["per_task"]["t1"]["primary"])
         # other keys survive; second run appended
         m["human_note"] = "keep me"
@@ -465,12 +470,12 @@ class Failures(Base):
         rows = [l.split("\t") for l in first.splitlines()]
         self.assertEqual(rows[0], score.FAIL_FIELDS)
         self.assertEqual(len(rows), 1 + 5)
-        self.assertEqual(rows[1], ["fastapi_2", "fastapi", "medium", "untagged", "", "v000", "dev1", "dev1_1108_0900"])
-        self.assertEqual(rows[2][5:], ["v001", "dev", "dev_1109_0100"])
+        self.assertEqual(rows[1], ["fastapi_2", "fastapi", "medium", "untagged", "", "v000", "dev1", "dev1_1108_0900", ""])
+        self.assertEqual(rows[2][5:8], ["v001", "dev", "dev_1109_0100"])
         self.assertEqual(rows[3], ["rich_3", "rich", "hard", "too_much_iteration", "too_much_iteration,wrong_fix",
-                                   "v001", "dev", "dev_1109_0200"])
+                                   "v001", "dev", "dev_1109_0200", ""])
         self.assertEqual([r[0] for r in rows[3:5]], ["rich_3", "rich_4"])  # same run sorted by task
-        self.assertEqual(rows[5][6:], ["smoke", "smoke_1109_0100"])  # tier sorts after dev
+        self.assertEqual(rows[5][6:8], ["smoke", "smoke_1109_0100"])  # tier sorts after dev
         self.fail_out()
         self.assertEqual(first, self.tsv())
 
@@ -529,10 +534,10 @@ class Failures(Base):
             ("rich_3", "bad_edit", ["bad_edit", "patch_hygiene"])], ["rich_4"]),
             self.mk("dev", "dev_2", [("fastapi_1", "wrong_fix", ["wrong_fix", "patch_hygiene"])])])
         out = self.fail_out("--no-write")
-        self.assertIn("\nsecondary tags (not primary): patch_hygiene=2\n", out)
+        self.assertIn("\nsecondary tags (not primary): patch_hygiene=2 tool_format_leak=0\n", out)
         self.assertNotIn("patch_hygiene ", out.split("secondary tags")[0])  # not a row in the tag table
         out = self.fail_out("--no-write", "--version", "v001")  # latest dev run only: fastapi_1 has it
-        self.assertIn("\nsecondary tags (not primary): patch_hygiene=1\n", out)
+        self.assertIn("\nsecondary tags (not primary): patch_hygiene=1 tool_format_leak=0\n", out)
         self.assertIn("patch_hygiene=0", run_main("failures", "--no-write", "--root", self.tmp / "empty"))
 
     def test_share_and_difficulty_counts(self):
@@ -609,6 +614,83 @@ class Failures(Base):
         self.assertEqual(rows[0], score.FAIL_FIELDS)
         self.assertEqual(len(rows), 6)
         self.assertEqual(rows[3][4], "too_much_iteration,wrong_fix")  # comma-joined tags survive CSV quoting
+
+
+# A real leak as it appears in results/<run>/logs/<task>.log: ANSI codes, and a terminal wrap in the middle.
+LEAK_LOG = ("  \x1b[2m[   5.2s]\x1b[0m \x1b[1;32m\u2705 Agent finished:\x1b[0m \x1b[2m\\<tool_call|>call:run_command"
+            "{command:<|\"|>find fastapi -name \x1b[0m\n\x1b[2m\"*openapi*\"<|\"|>}<tool_call|>\x1b[0m\n")
+
+
+class ToolFormatLeak(Base):
+    def test_count_leaks(self):
+        self.assertEqual(score.count_leaks(LEAK_LOG), 1)
+        self.assertEqual(score.count_leaks(LEAK_LOG * 4), 4)
+        self.assertEqual(score.count_leaks(""), 0)
+        self.assertEqual(score.count_leaks("all good, called run_command natively"), 0)
+        # marker split by a line wrap, ANSI between the pieces
+        self.assertEqual(score.count_leaks("x call:read_f\x1b[0m\nile{path:1}"), 1)
+        # no call:name{ part: fall back to the open marker, then to pairs of close markers
+        self.assertEqual(score.count_leaks("<|tool_call> junk <|tool_call> junk"), 2)
+        self.assertEqual(score.count_leaks("<tool_call|> junk <tool_call|>"), 1)
+
+    def test_primary_on_empty_patch_with_budget_left(self):
+        self.assertEqual(self.tag(size=0, log="", runlog=LEAK_LOG * 2), ["tool_format_leak"])
+        res = score.score_run(make_run(self.runs / "p", [{"id": "t1", "size": 0, "log": "", "runlog": LEAK_LOG * 2}]),
+                              self.root)
+        t = res["tasks"][0]
+        self.assertEqual((t["primary"], t["tool_leaks"]), ("tool_format_leak", 2))
+        self.assertEqual(res["fail_tags"], {"tool_format_leak": 1})
+
+    def test_trace_assistant_text_counts(self):
+        self.assertEqual(self.tag(size=0, log="", agent_text="<tool_call|>call:run_command{command:ls}<tool_call|>"),
+                         ["tool_format_leak"])
+
+    def test_no_leak_stays_understanding_failure(self):
+        self.assertEqual(self.tag(size=0, log="", runlog="clean log"), ["understanding_failure"])
+
+    def test_secondary_when_budget_used_or_patch_present(self):
+        self.assertEqual(self.tag(size=0, log="", runlog=LEAK_LOG, tool_calls=28),
+                         ["too_much_iteration", "tool_format_leak"])
+        self.assertEqual(self.tag(size=0, log="", runlog=LEAK_LOG, dur=480.0),
+                         ["too_much_iteration", "tool_format_leak"])
+        self.assertEqual(self.tag(patch=OK_PATCH, log="", runlog=LEAK_LOG), ["wrong_fix", "tool_format_leak"])
+        self.assertEqual(self.tag(patch=OTHER_PATCH, log="", runlog=LEAK_LOG),
+                         ["understanding_failure", "tool_format_leak"])
+
+    def test_earlier_primary_wins_over_primary_leak(self):
+        calls = [("get_code_neighbors", {}, None)]
+        self.assertEqual(self.tag(size=0, log="", runlog=LEAK_LOG, calls=calls),
+                         ["wrong_tool_selection", "tool_format_leak"])
+        self.assertEqual(self.tag(size=0, log="IndentationError", runlog=LEAK_LOG),
+                         ["bad_edit", "tool_format_leak"])
+
+    def test_resolved_never_tagged(self):
+        res = score.score_run(make_run(self.runs / "r", [
+            {"id": "t1", "resolved": True, "patch": OK_PATCH, "runlog": LEAK_LOG}]), self.root)
+        self.assertEqual((res["tasks"][0]["tags"], res["tasks"][0]["primary"], res["tasks"][0]["tool_leaks"]),
+                         ([], None, 1))
+
+    def test_show_tasks_meta_and_registry(self):
+        run = make_run(self.runs / "dev_1109_0700", [
+            {"id": "t1", "size": 0, "log": "", "runlog": LEAK_LOG * 3},
+            {"id": "t2", "patch": OK_PATCH, "log": "", "runlog": LEAK_LOG}])
+        out = run_main("show", run, "--version", "v001", "--tier", "dev", "--tasks", "--root", self.root)
+        self.assertEqual(parse_block(out)["fail_tags"], "tool_format_leak=1 wrong_fix=1")
+        hdr = out.split("\n\n", 1)[1].splitlines()
+        self.assertIn("leaks", hdr[0])
+        row = {l.split()[0]: l.split() for l in hdr[1:]}
+        self.assertEqual(row["t1"][-3:], ["tool_format_leak", "3", "tool_format_leak"])
+        self.assertEqual(row["t2"][-2:], ["1", "wrong_fix,tool_format_leak"])
+        meta = json.loads((self.root / "automl" / "versions" / "v001" / "meta.json").read_text())
+        self.assertEqual(meta["runs"][0]["per_task"]["t1"]["tool_leaks"], 3)
+        self.assertEqual(meta["runs"][0]["fail_tags"], {"tool_format_leak": 1, "wrong_fix": 1})
+        tsv = [l.split("\t") for l in (self.root / "automl" / "failures.tsv").read_text().splitlines()]
+        self.assertEqual(tsv[0][-1], "tool_leaks")
+        self.assertEqual([r[-1] for r in tsv[1:]], ["3", "1"])
+        fo = run_main("failures", "--no-write", "--root", self.root)
+        self.assertIn("secondary tags (not primary): patch_hygiene=0 tool_format_leak=1", fo)
+        self.assertIn("tool_format_leak", fo.split("secondary tags")[0])  # primary row in the tag table
+        self.assertNotIn("leaked text", out)  # only counts are stored
 
 
 class NoGoldLeak(Base):
