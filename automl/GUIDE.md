@@ -106,6 +106,15 @@ Every failed task id + tag is saved (`automl/failures.tsv`). Every 5 experiments
 ```
 Ideas queued (see program.md idea list): edit-first rule, issue restating, py_compile after edit, thinking/temperature tweaks, locator / verifier / reviewer sub-agents, skills, and **SUB-ROUTE** (fixed prompt, a tool-free `briefer` stage picks a task-type playbook; costs 0 of the 28 calls).
 
+## 10b. Did the ideas help? (auto-updated after every experiment)
+`#` = passed tasks on the dev tier. UP/DOWN/SAME = change vs the best so far. keep = new best.
+
+<!-- PROGRESS:BEGIN (auto-written by tools/progress.py; do not edit) -->
+```
+(no experiments logged yet)
+```
+<!-- PROGRESS:END -->
+
 ## 11. Honest limits
 - Local = hosted 31B, not Kaggle's quantized vLLM. Local scores compare versions with each other; Kaggle decides.
 - Dev has only 24 tasks and the model is noisy; that is why `MIN_GAIN` exists.

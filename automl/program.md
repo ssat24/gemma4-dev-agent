@@ -146,7 +146,7 @@ LOOP FOREVER:
 7. Add the row to `results.tsv` (do not commit it).
 8. Apply the keep rule with `tools/score.py compare`. If dev passes, run the check tier and decide again. On every KEEP ask Laya (`~/.venvs/laya/bin/python ~/.claude/tools/laya_decide.py -`, one-line summary on stdin), log the verdict, note disagreement in the description. The numbers rule.
 9. KEEP: vNNN is the new best. DISCARD: best stays; the `vNNN/` folder stays as a record (no `git reset`).
-10. Refresh ERROR_LOG from `score.py failures --version <best>` (max 12 rows, you are the only writer). Do the failure review when due. Commit notes (never `results/`, `build/`, `results.tsv`).
+10. Refresh ERROR_LOG from `score.py failures --version <best>` (max 12 rows, you are the only writer). Do the failure review when due. Run `.venv/bin/python -I automl/tools/progress.py` (redraws the ASCII progress chart in `automl/GUIDE.md`: did the idea help or not). Commit notes (never `results/`, `build/`, `results.tsv`).
 
 **Keep rule:**
 - Per task: pass if the version passed in the majority of its runs on that tier.
