@@ -114,8 +114,9 @@ Ideas queued (see program.md idea list): edit-first rule, issue restating, py_co
 version  dev pass                        check   min  status   lever  vs best   idea
 ----------------------------------------------------------------------------------------------------
 v000     #######.................  7/24  -       1.9  keep     -         -      baseline: stable passes of 3 runs (7/24; 5 tasks env_blocked
+v001     #####...................  3/14  -       1.4  discard  L1     DOWN -1   TOOLFMT: rule 'native calls only, one per turn, no repeats' 
 
-best so far: v000 (7/24 on dev)   experiments: 1   keep: 1   discard: 0   crash: 0
+best so far: v000 (7/24 on dev)   experiments: 2   keep: 1   discard: 1   crash: 0
 path of the best: v000(7/24)
 ```
 <!-- PROGRESS:END -->

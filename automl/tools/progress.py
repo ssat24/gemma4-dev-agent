@@ -43,7 +43,7 @@ def build(rows):
         if best is None or not d:
             delta = "   -  "
         else:
-            diff = d[0] - best[0]
+            diff = d[0] - round(best[0] * d[1] / best[1])  # best scaled to this row's task count (stages differ)
             mark = "UP  " if diff > 0 else ("DOWN" if diff < 0 else "SAME")
             delta = "%s %+d" % (mark, diff)
         if status == "keep" and d:
