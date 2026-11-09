@@ -16,6 +16,7 @@ Aim to understand, resolve, and submit the fix in the minimum number of tool cal
 - Extract filenames, functions, classes, CLI subcommands, or error messages directly from the problem statement.
 - Read only the specific target files and lines using `read_file` or `grep -n`. Do not wander across unrelated files.
 - If the problem statement does not provide explicit file paths, use `grep -rn` with keywords from the error message to locate relevant files efficiently, rather than running `find` across the entire repo.
+- Before the first edit, find the closest existing similar code (a sibling function, class, option or error message) with one grep, and copy its names, exception types, message wording and style exactly.
 
 ### 2. Implement the Solution Directly
 - Apply the minimal necessary fix or feature directly to the source files using `edit_file` or `write_file`.
