@@ -1,0 +1,16 @@
+# LOCAL ONLY (never inside a bundle). Passed to `swegemma eval --models-yaml automl/models.yaml`.
+# Routes the competition model alias to Ollama Cloud hosted gemma4:31b (our dev backend).
+#
+# Provider = LiteLLM `ollama_chat/` (native Ollama API), NOT the OpenAI-compatible /v1 endpoint:
+#   the OpenAI path runs the model WITHOUT thinking (LiteLLM drops `reasoning_effort` for gemma4:31b),
+#   and without thinking the model often returns an empty answer (0 tool calls). With ollama_chat,
+#   `reasoning_effort` becomes Ollama's `think: true`. run_tier.sh adds thinking_level to a staged copy of
+#   the bundle so the harness sends reasoning_effort (Kaggle's vLLM thinks via thinking_budget).
+#
+# NO api_key here: swegemma does not expand ${VARS} in this file. The harness falls back to the env var
+# MODEL_PROXY_API_KEY; run_tier.sh sets it from OLLAMA_API_KEY (kept in ~/.zshrc).
+# Hosted 31B is NOT the Kaggle W4A16 vLLM model: scores and minutes are signals, not the real thing.
+models:
+  gemma-4-31b-it-qat-w4a16-ct:
+    path: ollama_chat/gemma4:31b
+    api_base: https://ollama.com

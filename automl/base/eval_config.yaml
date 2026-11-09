@@ -1,0 +1,7 @@
+# Fixed budget (human decision 2026-11-09): 28 tool calls, 8 minutes. See automl/program.md.
+# Never copy the official sample values (1 min / 10 calls / 60 s).
+evaluation:
+  timeout_seconds: 120
+  max_tool_calls: 28
+  max_time_minutes: 8
+  max_turns: 100

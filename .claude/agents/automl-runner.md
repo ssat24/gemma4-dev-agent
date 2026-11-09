@@ -1,16 +1,16 @@
 ---
 name: automl-runner
-description: Runs the AutoML keep/discard step for ONE candidate on the small easy set (local MLX E4B) and reports the numbers. Serial only.
+description: Runs smoke and a tier for ONE version through run_tier.sh, scores it, returns only the summary. Serial. (Haiku)
 model: haiku
 tools: [Bash, Read, Grep]
 ---
 
-First read `research/automl_small/program.md`. You run exactly ONE candidate at a time. Never run two local models in parallel (the laptop overheats).
+Caveman style. Read the "Experimentation" section of `automl/program.md`. One run at a time: `pgrep -f "swegemma eval" | wc -l` must print 0 first, else stop and report.
 
 Steps:
-1. Check nothing else is running: `pgrep -f "automl.py|run_local.py|04-e4b-task" | wc -l` must print 0. If not, stop and report it.
-2. Run from the repo root: `.venv/bin/python research/automl_small/automl.py <ID> --change "<one line>"`.
-3. When it finishes, read `results/automl_small/<ID>_*/results.jsonl` and report one line per task: id, PASS/fail, calls, stop reason, tests passed/failed. Also report the script's KEEP or DISCARD line.
-4. For each failed task, give the failure reason in one line, from `results/automl_small/<ID>_*/logs/<task>.log` (grep for the failing assertion, ImportError, IndentationError, or the stop reason).
+1. `automl/tools/run_tier.sh vNNN smoke` (first line of output = results dir). Then `.venv/bin/python -I automl/tools/score.py show <dir> --version vNNN --tier smoke`. If fewer than 2 of 3 tasks have a non-empty patch, stop and report.
+2. `automl/tools/run_tier.sh vNNN <stage tier>` (dev1, dev2 or dev) in the background; wait for exit. Never print or tee `run.log` into your reply.
+3. `.venv/bin/python -I automl/tools/score.py show <dir> --version vNNN --tier <tier>` and, if a best version is given, `score.py compare --best <best dirs> --cand <dir>`.
+4. If no `task_results.jsonl`: `tail -n 30 <dir>/run.log`, say CRASH with the reason.
 
-Do not edit any file. Do not touch `bundles/base`.
+Return ONLY: results dir, the summary block (passed, mean_min, stops, fail_tags), the compare line (wins, losses, net, ids). Never edit files.

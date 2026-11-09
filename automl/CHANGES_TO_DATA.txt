@@ -1,0 +1,7 @@
+log of the change (for undo): added data/wheels/typing_inspection-0.4.5-py3-none-any.whl (sha256 bc210535...6b1c39)
+
+2026-11-09 (human approved, 'Yes for both'): added 4 pure-Python wheels so tests importing inline_snapshot / dirty_equals can be collected locally. For undo: delete these files from data/wheels and delete $TMPDIR/swegemma_sp_cache_v8.
+  sha256 9da13157f5b28becde0bd374fc677dcd3c290614264eff096f167c469cd9f933  data/wheels/asttokens-3.0.2-py3-none-any.whl
+  sha256 736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122  data/wheels/executing-2.3.0-py3-none-any.whl
+  sha256 9d795198efcf956670a8ed588c85708dd3575a08341c63e2b34745a2ba0c6245  data/wheels/inline_snapshot-0.36.1-py3-none-any.whl
+  sha256 b1d7093273fc2f9be12f443a8ead954ef6daaf6746fd42ef3a5616433ee85286  data/wheels/dirty_equals-0.11-py3-none-any.whl

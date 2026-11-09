@@ -36,3 +36,8 @@ research/autoprompt/STORY.md
 research/baselines/
 .claude/scheduled_tasks.*
 .aider*
+
+# autoresearch local scoreboard (rebuilt by score.py)
+automl/results.tsv
+automl/failures.tsv
+automl/scoreboard/
