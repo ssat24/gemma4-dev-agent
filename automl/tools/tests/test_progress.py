@@ -8,7 +8,7 @@ def run(tmp_path, rows):
     res = tmp_path / "r.tsv"
     res.write_text(HEAD + rows)
     g = tmp_path / "G.md"
-    g.write_text("a\n<!-- PROGRESS:BEGIN (x) -->\nold\n<!-- PROGRESS:END -->\nb\n")
+    g.write_text("a\n<!-- PROGRESS:BEGIN (auto-written by tools/progress.py; do not edit) -->\nold\n<!-- PROGRESS:END -->\nb\n")
     out = subprocess.run([sys.executable, "-I", str(TOOLS / "progress.py"), "--results", str(res), "--guide", str(g)],
                          capture_output=True, text=True)
     return out, g.read_text()
