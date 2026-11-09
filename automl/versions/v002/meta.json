@@ -1,0 +1,6 @@
+{
+  "version": "v002",
+  "parent": "v000",
+  "idea": "NEW-EDITCHECK: verify edits (re-read on not-found, py_compile, real newlines)",
+  "runs": []
+}
