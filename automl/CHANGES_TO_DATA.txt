@@ -5,3 +5,5 @@ log of the change (for undo): added data/wheels/typing_inspection-0.4.5-py3-none
   sha256 736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122  data/wheels/executing-2.3.0-py3-none-any.whl
   sha256 9d795198efcf956670a8ed588c85708dd3575a08341c63e2b34745a2ba0c6245  data/wheels/inline_snapshot-0.36.1-py3-none-any.whl
   sha256 b1d7093273fc2f9be12f443a8ead954ef6daaf6746fd42ef3a5616433ee85286  data/wheels/dirty_equals-0.11-py3-none-any.whl
+
+2026-11-09 (corrective, by Claude): REMOVED inline_snapshot-0.36.1, asttokens-3.0.2, executing-2.3.0 again (copies in /tmp/removed_wheels). Reason: inline_snapshot ships a pytest plugin that autoloads in every task; in rich tasks it imports 'attrs' and hits /workspace/examples/attrs.py (raise SystemExit), so 7 rich/other dev tasks died with INTERNALERROR in baseline run 3. dirty_equals-0.11 stays (plain library, no plugin). The 5 dev tasks that import inline_snapshot (fastapi 14186, 14266, 14459, 14485, 14791) stay env_blocked locally. Cache cleared.

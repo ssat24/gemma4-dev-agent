@@ -229,6 +229,7 @@ Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time`
 - 2026-11-09: fixed budget 28 tool calls / 8 minutes; FIXED RULES block; graph tools banned; failure tags added. Risk accepted: worst case 17.0 h.
 - 2026-11-09: easy-first curriculum (`dev1` -> `dev2` -> `dev`), failure registry, review every 5 experiments picks the focus tag.
 - 2026-11-09: v000 = official sample minus dummy adapters, graph tools and the analyzer sub-agent, plus FIXED RULES.
+- 2026-11-09 (correction): `inline_snapshot` wheel (+ asttokens, executing) REVERTED: its pytest plugin autoloads everywhere and broke 7 rich/other dev tasks (INTERNALERROR via a repo file `examples/attrs.py`). 5 dev tasks that import it stay `env_blocked` (effective dev = 19 tasks); `dirty_equals` stays. Baseline run 3 redone.
 - 2026-11-09: human approved the wheel fix (inline_snapshot, dirty_equals, asttokens, executing; logged in `CHANGES_TO_DATA.txt`) and the 4-role sub-agent loop (proposer / builder / runner / main), pipelined; idea SUB-ROUTE added (fixed prompt + dynamic playbook chosen per task, must stay inside 28 calls).
 - 2026-11-09: program.md slimmed (415 -> ~230 lines); option catalogue, proposal prompt, Langfuse, output format, how-to-follow moved to `automl/REFERENCE.md`.
 
