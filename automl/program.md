@@ -194,6 +194,7 @@ Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time`
 
 | ID | Idea | Lever | Tag it targets | Status |
 |---|---|---|---|---|
+| TOOLFMT | Rule: native function calls only, one per turn, never repeat a call (baseline logs: 23 of 24 show tool calls written as text, e.g. `<tool_call|>call:...`, ending the turn) | L1 | understanding_failure, too_much_iteration | testing as v001 |
 | EDIT10 | Rule: first edit by tool call 10 | L1 | too_much_iteration | proposed |
 | READ100 | Read windows of up to 100 lines | L1 | too_much_iteration | proposed |
 | LINT1 | Syntax check (`python -m py_compile`) after each edit | L1 | bad_edit | proposed |

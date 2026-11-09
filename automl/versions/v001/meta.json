@@ -1,0 +1,6 @@
+{
+  "version": "v001",
+  "parent": "v000",
+  "idea": "NEW-TOOLFMT: tool-call format rule",
+  "runs": []
+}
