@@ -209,6 +209,36 @@ class Tags(Base):
         starlette = "E   ModuleNotFoundError: No module named 'starlette.x'\n"
         self.assertEqual(self.tag(log=starlette, patch=OK_PATCH)[0], "env_blocked")
 
+    def test_env_blocked_starlette_on_startup(self):
+        log = ("______ ERROR collecting tests/test_x.py ______\n"
+               "fastapi/routing.py:921: in __init__\n"
+               "E   TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'\n")
+        self.assertEqual(self.tag(log=log, patch=OK_PATCH)[0], "env_blocked")
+        self.assertEqual(self.tag(log=log, patch=OK_PATCH + OK_PATCH.replace("core.py", "o.py"))[0], "env_blocked")
+        shut = log.replace("on_startup", "on_shutdown")
+        self.assertEqual(self.tag(log=shut, patch=OK_PATCH)[0], "env_blocked")
+        star = log.replace("fastapi/routing.py", "starlette/applications.py")
+        self.assertEqual(self.tag(log=star, patch=OK_PATCH)[0], "env_blocked")
+
+    def test_on_startup_not_env_blocked_without_context(self):
+        err = "E   TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'\n"
+        # no collection context
+        self.assertNotIn("env_blocked", self.tag(log="fastapi/routing.py:9: in x\n" + err, patch=OK_PATCH))
+        # collection, but no fastapi/starlette frame (e.g. the agent's own code)
+        own = "ERROR collecting tests/test_x.py\napp/mine.py:3: in f\n" + err
+        self.assertNotIn("env_blocked", self.tag(log=own, patch=OK_PATCH))
+        # other kwarg
+        other = "ERROR collecting tests/t.py\nfastapi/routing.py:9\nE   TypeError: f() got an unexpected keyword argument 'x'\n"
+        self.assertNotIn("env_blocked", self.tag(log=other, patch=OK_PATCH))
+
+    def test_env_blocked_httpbin_fixture(self):
+        log = ("file /workspace/tests/conftest.py, line 25\n  def httpbin(httpbin):\n"
+               "E       recursive dependency involving fixture 'httpbin' detected\n")
+        self.assertEqual(self.tag(log=log, patch=OK_PATCH)[0], "env_blocked")
+        self.assertEqual(self.tag(log=log, patch=OK_PATCH + OK_PATCH.replace("core.py", "o.py"))[0], "env_blocked")
+        self.assertNotIn("env_blocked", self.tag(log="E   recursive dependency involving fixture 'other' detected\n",
+                                                 patch=OK_PATCH))
+
     def test_bad_edit_variants(self):
         self.assertEqual(self.tag(log="SyntaxError: bad", patch=OK_PATCH), ["bad_edit"])
         self.assertEqual(self.tag(log="IndentationError: x", patch=OK_PATCH), ["bad_edit"])

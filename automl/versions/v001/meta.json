@@ -2,5 +2,50 @@
   "version": "v001",
   "parent": "v000",
   "idea": "NEW-TOOLFMT: tool-call format rule",
-  "runs": []
+  "runs": [
+    {
+      "tier": "smoke",
+      "results_dir": "results/automl/v001/smoke_1109_1413",
+      "passed": 2,
+      "n": 3,
+      "pass_ids": [
+        "requests_7315",
+        "rich_3506"
+      ],
+      "mean_min": 1.7,
+      "p90_min": 2.3,
+      "max_time_stops": 0,
+      "call_cap_stops": 0,
+      "empty_patches": 0,
+      "calls_before_edit": 6.7,
+      "tokens_k": 551.6,
+      "fail_tags": {
+        "env_blocked": 1
+      },
+      "per_task": {
+        "requests_7315": {
+          "resolved": true,
+          "primary": null,
+          "tags": [],
+          "tool_leaks": 3
+        },
+        "fastapi_14459": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 8
+        },
+        "rich_3506": {
+          "resolved": true,
+          "primary": null,
+          "tags": [],
+          "tool_leaks": 5
+        }
+      }
+    }
+  ]
 }

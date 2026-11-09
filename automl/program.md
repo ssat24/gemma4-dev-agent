@@ -105,7 +105,7 @@ Solve the easy tasks first (`difficulty` column of `task_classes.csv`; dev = eas
 
 | Tag | Meaning | Detected by | Lever hint |
 |---|---|---|---|
-| `env_blocked` | sandbox broke, not the agent's fault | phase-2 test log has `No module named 'X'` where X's top-level is NOT a repo root (`fastapi`, `rich`, `requests`, `httpx`, `tests`, `docs_src`, `scripts`, `conftest`, `utils`), or a broken third-party import frame | none (fix environment; no ideas) |
+| `env_blocked` | sandbox broke, not the agent's fault | phase-2 test log has `No module named 'X'` where X's top-level is NOT a repo root (`fastapi`, `rich`, `requests`, `httpx`, `tests`, `docs_src`, `scripts`, `conftest`, `utils`), or a broken third-party import frame, or a sandbox-version fault in the baseline code: collection `TypeError ... unexpected keyword argument 'on_startup'/'on_shutdown'` from a fastapi/starlette frame (starlette too new), or `recursive dependency involving fixture 'httpbin'` | none (fix environment; no ideas) |
 | `bad_edit` | the edit is broken | `SyntaxError` / `IndentationError` in the test log, truncated tool call, patch did not apply | L1 small edits, L2 max_output_tokens |
 | `too_much_iteration` | budget ran out or loop | `tool_calls >= 28`, or duration >= 95% of 8 min, or same command 3+ times, or first edit after call 14 | L1 edit-first, L3 |
 | `wrong_tool_selection` | tool misuse / rule break | graph tool call, full-suite pytest, path outside `/workspace`, `pip install`, test file touched | L1 explicit rule, L4 tools list |

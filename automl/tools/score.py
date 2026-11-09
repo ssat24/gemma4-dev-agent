@@ -40,6 +40,12 @@ COLLECT_CTX_RE = re.compile(r"errors? during collection|ERROR collecting|^ERROR\
 COLLECT_ERR_RE = re.compile(
     r"^(?:ERROR\s+\S+.*?\s-\s+|E\s+)(NameError|AttributeError|SyntaxError|IndentationError|ImportError"
     r"|ModuleNotFoundError)\b([^\n]*)", re.MULTILINE)
+# Sandbox faults seen at collection/setup (baseline code, not the agent's patch): a starlette too new for the
+# fastapi snapshot, and a broken pytest-httpbin fixture.
+KWARG_TYPEERR_RE = re.compile(r"^E?\s*TypeError:[^\n]*got an unexpected keyword argument '(?:on_startup|on_shutdown)'",
+                              re.MULTILINE)
+KWARG_FRAME_RE = re.compile(r"fastapi/routing\.py|starlette")
+HTTPBIN_RE = re.compile(r"recursive dependency involving fixture 'httpbin' detected")
 IMPORT_ROOT_RE = re.compile(r"(?:No module named|cannot import name [^\n]*? from)\s+['\"]([^'\".\s]+)")
 TEST_IMPORT_RE = re.compile(r"^\+\s*from\s+(\w+)[\w.]*\s+import\s")
 TEST_IMPORT2_RE = re.compile(r"^\+\s*import\s+(\w+[\w.]*(?:\s+as\s+\w+)?(?:\s*,\s*\w+[\w.]*(?:\s+as\s+\w+)?)*)\s*(?:#.*)?$")
@@ -294,6 +300,13 @@ def missing_foreign_module(log):
     return any(m.split(".")[0] not in OWN_IMPORT_ROOTS for m in MISSING_MOD_RE.findall(log))
 
 
+def sandbox_fault_log(log):
+    """True for a collection/setup failure caused by the sandbox install, whatever the agent patched."""
+    if KWARG_TYPEERR_RE.search(log) and COLLECT_CTX_RE.search(log) and KWARG_FRAME_RE.search(log):
+        return True
+    return bool(HTTPBIN_RE.search(log))
+
+
 def collection_bad_edit(log, own_roots):
     """True when the test log shows a collection-time error that a broken edit causes (not a failing assertion)."""
     if not COLLECT_CTX_RE.search(log):
@@ -322,7 +335,8 @@ def tag_task(row, rdir, calls, gold, max_calls, max_min, env_static=False, leaks
     size = row.get("agent_patch_size") or 0
     paths, new_files = patch_info(patch)
     tags = set()
-    if env_static or (IMPORT_ERR_RE.search(log) and SITE_RE.search(log)) or missing_foreign_module(log):
+    if (env_static or (IMPORT_ERR_RE.search(log) and SITE_RE.search(log)) or missing_foreign_module(log)
+            or sandbox_fault_log(log)):
         tags.add("env_blocked")
     own_roots = {norm_dist(x) for x in OWN_IMPORT_ROOTS} | {norm_dist(str(row.get("repo") or "x/x").split("/")[-1]),
                                                               norm_dist(str(tid).rsplit("_", 1)[0])}
