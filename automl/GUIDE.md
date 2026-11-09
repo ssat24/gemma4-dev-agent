@@ -111,7 +111,12 @@ Ideas queued (see program.md idea list): edit-first rule, issue restating, py_co
 
 <!-- PROGRESS:BEGIN (auto-written by tools/progress.py; do not edit) -->
 ```
-(no experiments logged yet)
+version  dev pass                        check   min  status   lever  vs best   idea
+----------------------------------------------------------------------------------------------------
+v000     #######.................  7/24  -       1.9  keep     -         -      baseline: stable passes of 3 runs (7/24; 5 tasks env_blocked
+
+best so far: v000 (7/24 on dev)   experiments: 1   keep: 1   discard: 0   crash: 0
+path of the best: v000(7/24)
 ```
 <!-- PROGRESS:END -->
 

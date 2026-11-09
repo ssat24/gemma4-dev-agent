@@ -73,8 +73,8 @@ Runtime risk (accepted): full cap on every task = `120 x (8 + 0.5) / 60 = 17.0 h
 **Simplicity:** simpler wins ties. A small gain that adds a long prompt or sub-agent is not worth it. Equal passes with a shorter prompt, fewer sub-agents, or >= 15% fewer mean minutes or calls-before-first-edit = KEEP.
 
 **Baseline:** run v000 on full `dev` three times, unchanged. Stable pass = passed in >= 2 of 3. Flip rate f = tasks whose outcome changed between runs. Human then sets `MIN_GAIN = max(3, ceil(f))`.
-- `MIN_GAIN_S1: 2`  (stage 1, 14 tasks; placeholder)
-- `MIN_GAIN: 3`  (stages 2 and 3; placeholder)
+- `MIN_GAIN_S1: 3`  (stage 1, 14 tasks; set 2026-11-09 from baseline: 2 easy tasks flipped, max(3,2))
+- `MIN_GAIN: 4`  (stages 2 and 3; set 2026-11-09 from baseline: 4 of 24 tasks flipped across 3 runs, max(3,4); human may change)
 
 ## Data tiers and curriculum
 
@@ -236,13 +236,15 @@ Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time`
 ## Error log (agent-written; refresh after every run)
 
 <!-- ERROR_LOG:BEGIN (agent-written; max 12 rows; one row per tag; refresh from score.py failures --version <best>) -->
-focus_tag: wrong_fix   stage: 1   last_review: baseline run 1 of v000 (full dev, results/automl/v000/dev_1109_0544), 7/24 passed
+focus_tag: wrong_fix   stage: 1   last_review: baseline v000 run 3 (results/automl/v000/dev_1109_1329), 5/24 passed; stable passes 7/24 over 3 runs
 | tag | tasks | share | example_ids | lever_hint |
 |---|---|---|---|---|
-| env_blocked | 6 | 0.35 | fastapi_14186, fastapi_14266, fastapi_14303 (also 14459, 14485, 14791) | none: tests import `inline_snapshot` / `dirty_equals`, not in `data/wheels` (human decision pending) |
-| wrong_fix | 4 | 0.24 | fastapi_14463, fastapi_14492, fastapi_9555 | L1 convention-copying, L2, SUB-VER |
-| too_much_iteration | 3 | 0.18 | fastapi_14301, fastapi_14419, requests_6644 | L1 edit-first rule, PEN1, SKILL-TEST |
-| understanding_failure | 3 | 0.18 | fastapi_11194, requests_7328, rich_3278 | L1 issue restatement, SUB-LOC, SKILL-BRIEF |
-| bad_edit | 1 | 0.06 | rich_3043 | LINT1, SKILL-SYN, TOK1 |
-secondary: patch_hygiene on 7 failed tasks (SKILL-HYG, TMP1)
+| env_blocked | 5 | 0.26 | fastapi_14186, fastapi_14266, fastapi_14459 (also 14485, 14791) | none: tests import `inline_snapshot` (plugin breaks rich if installed; see CHANGES_TO_DATA.txt) |
+| wrong_fix | 5 | 0.26 | fastapi_14301, fastapi_14303, fastapi_14492 | L1 convention-copying, L2, SUB-VER |
+| bad_edit | 3 | 0.16 | fastapi_14419, fastapi_14463, rich_3043 | LINT1, SKILL-SYN, TOK1 |
+| understanding_failure | 3 | 0.16 | fastapi_11194, requests_6644, rich_3894 | L1 issue restatement, SUB-LOC, SKILL-BRIEF |
+| wrong_tool_selection | 2 | 0.11 | fastapi_9555, rich_3278 | L1 explicit rule, TESTFIRST1 |
+| too_much_iteration | 1 | 0.05 | rich_3882 | L1 edit-first rule, PEN1 |
+secondary: patch_hygiene on 10 failed tasks (SKILL-HYG, TMP1)
+note: 23 of 24 baseline logs show tool calls written as text (`<tool_call|>call:...`) -> TOOLFMT (v001). A `tool_format_leak` tag is queued for score.py.
 <!-- ERROR_LOG:END -->
