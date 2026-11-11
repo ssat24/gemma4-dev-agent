@@ -1,0 +1,52 @@
+{
+  "version": "v004",
+  "parent": "v000",
+  "idea": "NOWRITE: remove write_file and get_status from tools (lever L4); prompt step 2 uses edit_file only",
+  "lever": "L4",
+  "runs": [
+    {
+      "tier": "smoke",
+      "results_dir": "results/automl/v004/smoke_1110_2308",
+      "passed": 0,
+      "n": 3,
+      "pass_ids": [],
+      "mean_min": 2.1,
+      "p90_min": 2.1,
+      "max_time_stops": 0,
+      "call_cap_stops": 0,
+      "empty_patches": 3,
+      "calls_before_edit": null,
+      "tokens_k": 0.0,
+      "fail_tags": {
+        "understanding_failure": 2,
+        "env_blocked": 1
+      },
+      "per_task": {
+        "requests_7315": {
+          "resolved": false,
+          "primary": "understanding_failure",
+          "tags": [
+            "understanding_failure"
+          ],
+          "tool_leaks": 0
+        },
+        "fastapi_14459": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked"
+          ],
+          "tool_leaks": 0
+        },
+        "rich_3506": {
+          "resolved": false,
+          "primary": "understanding_failure",
+          "tags": [
+            "understanding_failure"
+          ],
+          "tool_leaks": 0
+        }
+      }
+    }
+  ]
+}

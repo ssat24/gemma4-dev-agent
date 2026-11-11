@@ -1,0 +1,193 @@
+{
+  "version": "v009",
+  "parent": "v000",
+  "idea": "TEMP0: temperature 0.2 -> 0.0",
+  "runs": [
+    {
+      "tier": "all",
+      "results_dir": "results/automl/v009/all_1111_1320",
+      "passed": 2,
+      "n": 17,
+      "pass_ids": [
+        "fastapi_15589",
+        "requests_7315"
+      ],
+      "mean_min": 2.6,
+      "p90_min": 4.9,
+      "max_time_stops": 1,
+      "call_cap_stops": 0,
+      "empty_patches": 2,
+      "calls_before_edit": 6.8,
+      "tokens_k": 6563.1,
+      "fail_tags": {
+        "env_blocked": 5,
+        "too_much_iteration": 3,
+        "bad_edit": 2,
+        "understanding_failure": 2,
+        "wrong_fix": 2,
+        "tool_format_leak": 1
+      },
+      "per_task": {
+        "fastapi_15589": {
+          "resolved": true,
+          "primary": null,
+          "tags": [],
+          "tool_leaks": 6
+        },
+        "fastapi_15023": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "bad_edit",
+            "understanding_failure",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 11
+        },
+        "fastapi_14986": {
+          "resolved": false,
+          "primary": "wrong_fix",
+          "tags": [
+            "wrong_fix",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 9
+        },
+        "requests_7315": {
+          "resolved": true,
+          "primary": null,
+          "tags": [],
+          "tool_leaks": 7
+        },
+        "rich_4070": {
+          "resolved": false,
+          "primary": "wrong_fix",
+          "tags": [
+            "wrong_fix",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 5
+        },
+        "rich_4077": {
+          "resolved": false,
+          "primary": "understanding_failure",
+          "tags": [
+            "understanding_failure"
+          ],
+          "tool_leaks": 0
+        },
+        "rich_4079": {
+          "resolved": false,
+          "primary": "understanding_failure",
+          "tags": [
+            "understanding_failure",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 1
+        },
+        "fastapi_14463": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 4
+        },
+        "fastapi_9555": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "too_much_iteration",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 6
+        },
+        "fastapi_14266": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "too_much_iteration",
+            "understanding_failure",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 15
+        },
+        "fastapi_14791": {
+          "resolved": false,
+          "primary": "env_blocked",
+          "tags": [
+            "env_blocked",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 5
+        },
+        "fastapi_11194": {
+          "resolved": false,
+          "primary": "too_much_iteration",
+          "tags": [
+            "too_much_iteration",
+            "understanding_failure",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 15
+        },
+        "requests_6644": {
+          "resolved": false,
+          "primary": "too_much_iteration",
+          "tags": [
+            "too_much_iteration",
+            "understanding_failure",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 6
+        },
+        "rich_3506": {
+          "resolved": false,
+          "primary": "tool_format_leak",
+          "tags": [
+            "tool_format_leak"
+          ],
+          "tool_leaks": 4
+        },
+        "rich_3278": {
+          "resolved": false,
+          "primary": "too_much_iteration",
+          "tags": [
+            "too_much_iteration",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 12
+        },
+        "rich_3043": {
+          "resolved": false,
+          "primary": "bad_edit",
+          "tags": [
+            "bad_edit",
+            "tool_format_leak"
+          ],
+          "tool_leaks": 8
+        },
+        "rich_3063": {
+          "resolved": false,
+          "primary": "bad_edit",
+          "tags": [
+            "bad_edit",
+            "wrong_tool_selection",
+            "understanding_failure",
+            "tool_format_leak",
+            "patch_hygiene"
+          ],
+          "tool_leaks": 10
+        }
+      }
+    }
+  ]
+}

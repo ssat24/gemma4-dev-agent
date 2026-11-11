@@ -1,0 +1,6 @@
+name: swe_agent
+agent_class: SequentialAgent
+description: Brief the issue (no tools), then solve it.
+sub_agents:
+  - config_path: briefer.yaml
+  - config_path: solver.yaml

@@ -1,0 +1,7 @@
+name: briefer
+description: Tool-less. Restates the issue and names the exact things to change.
+model: gemma-4-31b-it-qat-w4a16-ct
+instruction: !include prompts/briefer.md
+output_key: brief
+tools: []
+generate_content_config: !include configs/sampling.yaml

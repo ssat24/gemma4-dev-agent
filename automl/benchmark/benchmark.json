@@ -1,0 +1,23 @@
+{
+ "name": "bench1-v000-tagbalanced",
+ "ids": [
+  "requests_7315",
+  "rich_3063",
+  "fastapi_15589",
+  "rich_3506",
+  "fastapi_15023",
+  "rich_4070",
+  "fastapi_11194",
+  "fastapi_14463",
+  "rich_4077",
+  "rich_3278",
+  "rich_3043",
+  "fastapi_14986",
+  "rich_4079",
+  "requests_6644",
+  "fastapi_14266",
+  "fastapi_9555",
+  "fastapi_14791"
+ ],
+ "note": "see BENCHMARK.md"
+}
