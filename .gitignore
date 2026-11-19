@@ -41,3 +41,6 @@ research/baselines/
 automl/results.tsv
 automl/failures.tsv
 automl/scoreboard/
+
+# lab scratch bundle (exp/automl-lab.ipynb)
+automl/versions/vlab*/

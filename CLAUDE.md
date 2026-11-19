@@ -12,7 +12,7 @@ Plain-words summary of both: `README.md` section 11.
   `.py` allowed ONLY as ADK skill scripts: `skills/<name>/scripts/*.py` (run in the sandbox via `run_skill_script`).
 - Exactly one root config: `agent.yaml` (`submission/agent.yaml` for the promoted bundle).
 - Every agent uses ONE base model, one of (Kaggle rules page, 2026-10-30): `gemma-4-31b-it-qat-w4a16-ct`, `gemma-4-12b-it-qat-w4a16-ct`, `gemma-4-e4b-it-qat-w4a16-ct`, `gemma-4-e2b-it-qat-w4a16-ct`. Current track + alias: `MODEL:` in `automl/program.md`.
-- LoRA via `adapter:` (rank ≤ 128). Fine-tuning is parked: bundles ship NO `adapters/` for now. Read the Kaggle discussion "Scoring zero when using LoRA adapters" before ever using one.
+- LoRA via `adapter:` (rank ≤ 128). Fine-tuning ACTIVE (human go 2026-11-16) for E4B only: Unsloth on Kaggle GPU, code in `automl/finetune/` (`convert_smith.py`, `kaggle/train_e4b.py`). Main 31B bundle ships NO `adapters/`. An adapter goes into a bundle only after a vLLM check on `-qat-w4a16-ct` (thinking non-empty, tool calls parse). Training targets must keep reasoning text (adapters trained without it silence thinking).
 - Limits (rules): 12 h total for all ~120 tasks (incl. sandbox setup), 1 Kaggle submission per day, 2 final picks. 3 of our 4 submissions failed with "exceeded the allowed runtime" (refs 57044794, 57666328, 57732806).
 - `max_output_tokens` and `thinking_budget` ≤ 32768. Default target: `thinking_budget: 4096`, `max_output_tokens: 16384`.
 - Use `include_thoughts: true` + `thinking_budget`. Never `thinking_level`.

@@ -1,7 +1,7 @@
-# Per-task budgets for the 12 h total run (~120 tasks): worst case 120 x 5 min = 10 h.
-# v2 (40 calls / 10 min) exceeded the Kaggle notebook runtime (refs 57732806, 57666328).
+# Fixed budget (human decision 2026-11-09): 28 tool calls, 8 minutes. See automl/program.md.
+# Never copy the official sample values (1 min / 10 calls / 60 s).
 evaluation:
-  timeout_seconds: 240
-  max_tool_calls: 20
-  max_time_minutes: 5
-  max_turns: 40
+  timeout_seconds: 120
+  max_tool_calls: 28
+  max_time_minutes: 8
+  max_turns: 100
