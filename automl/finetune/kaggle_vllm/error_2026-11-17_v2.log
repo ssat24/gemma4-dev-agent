@@ -1,0 +1,7 @@
+# Kaggle kernel gemma4-e4b-vllm-check v2 (2026-11-17), vLLM 0.34.0 (pip floated from 0.33.0), 2x Tesla T4 (cc 7.5), TP=2, max_model_len 32768, float16
+# Result: ALL 4 backend attempts failed. Adapter never exercised. Condensed from server_*.log.
+flex          FLEX_ATTENTION   NotImplementedError: FlexAttention does not support kv sharing yet.   (E4B shares KV across layers)
+triton_eager  TRITON_ATTN +--enforce-eager  RuntimeError: out of resource: shared memory, Required: 98304, Hardware limit: 65536   (same as v1; eager does not help)
+sdpa          TORCH_SDPA       ValueError: Backend TORCH_SDPA must be registered before use.
+xformers      XFORMERS         ValueError: Unknown attention backend: 'XFORMERS'. Valid: FLASH_ATTN, FLASH_ATTN_DIFFKV, TRITON_ATTN, TRITON_ATTN_DIFFKV, TRITON_FLASH_ATTN, TORCH_SDPA, FLASHINFER, FLASHINFER_TS, TRITON_FLASHINFER, FLEX_ATTENTION, ... (list truncated)
+Untried on T4: FLASH_ATTN (needs sm80+), FLASHINFER, TRITON_FLASH_ATTN, TRITON_ATTN_DIFFKV. All low odds.

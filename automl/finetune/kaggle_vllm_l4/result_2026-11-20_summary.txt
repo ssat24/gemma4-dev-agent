@@ -1,0 +1,7 @@
+Kaggle kernel gemma4-e4b-vllm-check-l4 v3, run 2026-11-18 (fetched 2026-11-20). PASS.
+HW: 4x NVIDIA L4 (cc 8.9), competition vLLM 0.19.1 from the competition wheelhouse, TP=4, bf16, max_model_len 32768, util 0.80, LoRA rank<=128, gemma4 parsers, enable_thinking.
+Base model: google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2. Adapter: dataset shashisatyam/gemma4-e4b-adapter-smith-v1 (r=16, trained 477 ex / 60 steps, loss 0.86 -> 0.31).
+Server up after 477 s. "Loaded new LoRA adapter: name 'smith'".
+base : steps 12, reasoning 12, calls_valid 12, leak 0, no_call 0
+smith: steps 12, reasoning 12, calls_valid 12, leak 0, no_call 0
+Limits: 4 toy tasks x 3 steps, fake tool output. Format check only (thinking, tool parse, no leak). Says nothing about resolve rate.

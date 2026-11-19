@@ -1,0 +1,14 @@
+{
+  "id": "shashisatyam/gemma4-e4b-lora-train",
+  "title": "gemma4-e4b-lora-train",
+  "code_file": "train_e4b.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["shashisatyam/gemma4-sft-smith-v1"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

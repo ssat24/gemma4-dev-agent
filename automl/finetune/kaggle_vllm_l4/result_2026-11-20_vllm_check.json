@@ -1,0 +1,246 @@
+{
+ "/kaggle/input/models/google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2": [
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 2
+  }
+ ],
+ "smith": [
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/textutils. Issue: `slugi",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/dates. Issue: `parse_iso",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cache. Issue: LRUCache.g",
+   "turn": 2
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 0
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 1
+  },
+  {
+   "reasoning": true,
+   "n_calls": 1,
+   "calls_valid": true,
+   "leak": false,
+   "content_len": 0,
+   "finish": "tool_calls",
+   "task": "Repository acme/cli. Issue: `--verbose` ",
+   "turn": 2
+  }
+ ]
+}
