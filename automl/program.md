@@ -60,7 +60,7 @@ Every bundle's root prompt contains this block verbatim (`check_bundle.sh` check
 - Never use `search_similar_code`, `get_code_neighbors` or `get_code_subgraph`. They return nothing useful.
 <!-- FIXED_RULES:END -->
 
-Runtime risk (accepted): full cap on every task = `120 x (8 + 0.5) / 60 = 17.0 h`, over the 12 h limit. Old evidence: 40 calls / 10 min exceeded the Kaggle runtime; 20 calls / 5 min still averaged 6.35 min per task. The 28-call cap bounds time in practice. The first Kaggle submission measures the truth; if it runs over, the human lowers the budget here.
+Runtime risk (accepted): worst case `120 x (8 + 0.5) / 60 = 17.0 h` > 12 h limit; the 28-call cap bounds it in practice. Submission #5 (v000, `kaggle` column pending) measures the truth; if it runs over, the human lowers the budget here.
 
 **Goal: most dev passes.** Passing ground is never given up for speed; a version that cannot finish in 12 h on Kaggle is worth nothing.
 
@@ -191,14 +191,12 @@ rsync -a --delete automl/versions/vNNN/bundle/ submission/ \
 
 ## Idea list (human-editable)
 
-Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time` stops; 7/40 at 6.46 min with 16 stops. Old ideas: `git show HEAD:research/automl_small/program.md`.
+Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time` stops; 7/40 at 6.46 min with 16 stops. Tried and discarded (detail in `proposals.md`): TOOLFMT v001 (also covers parser artifact), EDITCHECK v002 (covers LINT1: `py_compile` after edit), SIBLING1 v003. Old ideas: `git show HEAD:research/automl_small/program.md`.
 
 | ID | Idea | Lever | Tag it targets | Status |
 |---|---|---|---|---|
-| TOOLFMT | Rule: native function calls only, one per turn, never repeat a call (baseline logs: 23 of 24 show tool calls written as text, e.g. `<tool_call|>call:...`, ending the turn) | L1 | understanding_failure, too_much_iteration | testing as v001 |
 | EDIT10 | Rule: first edit by tool call 10 | L1 | too_much_iteration | proposed |
 | READ100 | Read windows of up to 100 lines | L1 | too_much_iteration | proposed |
-| LINT1 | Syntax check (`python -m py_compile`) after each edit | L1 | bad_edit | proposed |
 | LOC3 | At most 3 searches before the first edit | L1 | too_much_iteration | proposed |
 | UNDERSTAND1 | Restate the issue in 3 lines (what must change, which file, which names) before any tool call | L1 | understanding_failure | proposed |
 | TMP1 | Scratch scripts only in `/tmp` | L1 | patch_hygiene | proposed |
@@ -209,17 +207,15 @@ Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time`
 | SEED1 | fixed `seed` for less run-to-run noise | L2 | - | proposed |
 | TOK1 | `max_output_tokens` 16384 -> 8192 | L2 | bad_edit, too_much_iteration | proposed |
 | ANALYZE1 | Read-only analyzer sub-agent (`read_file` only) returns file and line targets | L4/L5 | understanding_failure | proposed |
-| SUB-LOC | `locator` sub-agent via `agent_tool` (`skip_summarization: true`): up to 3 file:line targets in < 10 lines | L4/L5 | understanding_failure, too_much_iteration | proposed |
-| SUB-VER | `verifier` sub-agent: runs ONE named test file with `-k`, returns pass/fail plus first error in < 10 lines | L4/L5 | wrong_tool_selection, wrong_fix | proposed |
+| SUB-LOC | `locator` sub-agent via `agent_tool` (`skip_summarization: true`; try `include_contents: none`): up to 3 file:line targets in < 10 lines | L4/L5 | understanding_failure, too_much_iteration | proposed |
+| SUB-VER | `verifier` sub-agent (try `include_contents: none`): runs ONE named test file with `-k`, returns pass/fail plus first error in < 10 lines | L4/L5 | wrong_tool_selection, wrong_fix | proposed |
 | SUB-REV | `reviewer` sub-agent before `submit_patch`: checks `git status --short` and diff for scratch, test or config files | L4/L5 | patch_hygiene | proposed |
 | SUB-SEQ | `SequentialAgent` locate -> edit -> verify, own short prompts, `output_key` hand-over | L4/L5 | understanding_failure, wrong_fix | proposed |
 | SUB-LOOP | `LoopAgent` edit -> targeted test, `max_iterations` 3 (28-call budget still binds) | L4/L5 | wrong_fix | proposed |
-| SUB-CLEAN | `include_contents: none` for locator and verifier | L4/L5 | too_much_iteration | proposed |
 | SUB-TEMP | per-agent sampling: locator temperature 0.0, editor 0.2 | L2/L4 | wrong_fix | proposed |
-| V2LITE | 3-stage `SequentialAgent` locator -> tool-less planner -> editor, <= 23 of 28 calls, target 4-5 min. Design and gate: `automl/designs/V2-LITE.md` (from old submission #4, `submissions/04_57732806_v2_aider-sequential/`). Highest risk (3 serial stages, 32k context, nudge restart): keep only if mean_min <= v000 x 1.15 and no extra max_time stops | L4/L5 | understanding_failure, wrong_fix | proposed (queued 4th) |
-| PLAN0 | 2-stage: tool-less `briefer` (think 4096, `output_key: brief`) writes restatement, exact names, likely files, ASSUME line; the v000 solver prompt gets `{brief}`. 0 extra calls, +1 turn | L4/L5 | understanding_failure | proposed (queued 3rd) |
-| CHECKCMP | Before submit, run the issue's own example from `/tmp` once and compare with the issue's expected text character by character | L1 | wrong_fix | proposed (queued 2nd) |
-| SIBLING1 | Before the first edit find the closest similar code and copy its names, error types and messages | L1 | wrong_fix | proposed (queued 1st) |
+| V2LITE | 3-stage `SequentialAgent` locator -> tool-less planner -> editor, <= 23 of 28 calls, target 4-5 min. Design and gate: `automl/designs/V2-LITE.md` (from old submission #4, `submissions/04_57732806_v2_aider-sequential/`). Highest risk (3 serial stages, 32k context, nudge restart): keep only if mean_min <= v000 x 1.15 and no extra max_time stops | L4/L5 | understanding_failure, wrong_fix | proposed (queued 3rd) |
+| PLAN0 | 2-stage: tool-less `briefer` (think 4096, `output_key: brief`) writes restatement, exact names, likely files, ASSUME line; the v000 solver prompt gets `{brief}`. 0 extra calls, +1 turn | L4/L5 | understanding_failure | proposed (queued 2nd) |
+| CHECKCMP | Before submit, run the issue's own example from `/tmp` once and compare with the issue's expected text character by character | L1 | wrong_fix | proposed (queued 1st) |
 | SUB-ROUTE | Router + fixed system prompt + dynamic playbook: `SequentialAgent` with stage 1 `briefer` (NO tools, `output_key: brief`, `include_contents: none` except the issue): classifies the issue (bug fix, new option or feature, error message or validation, doc-code, other) and writes a short brief plus the matching playbook lines; stage 2 `solver` keeps the fixed root prompt and gets `{brief}` in its instruction. Stage 1 calls no tools, so it costs 0 of the 28 calls (one extra model turn only). Variants: (a) playbooks inline in the briefer prompt, (b) playbooks as skill resources read by the solver (check whether `load_skill_resource` counts toward 28), (c) router picks one of 3 specialist solver sub-agents (each calling tools spends the same 28; keep them to short prompts) | L4/L5/L6 | understanding_failure, wrong_fix | proposed |
 | SKILL-TEST | skill script `closest_test.py`: closest existing test file plus exact `pytest ... -k` command | L6 | wrong_tool_selection | proposed |
 | SKILL-HYG | skill script `patch_check.py`: `git status --short`, flags scratch/test/config files | L6 | patch_hygiene | proposed |
@@ -239,6 +235,7 @@ Old Kaggle reference (31B, mixed tasks): 8/40 at 6.35 min mean with 9 `max_time`
 - 2026-11-09 (OPEN, needs human): after the new env_blocked signatures only 13 of 24 dev tasks (7 of the 14 easy) are measurable, so stage-1 `MIN_GAIN_S1=3` (baseline already passes 4 of the 7) and `MIN_GAIN=4` are almost unreachable; real gains cannot show. Cause: the harness unpacks the newest wheel per package (starlette 1.x for fastapi snapshots that pin <0.50; broken httpbin fixture). Fix needs a `data/wheels` change (drop starlette-1.3.1/1.6.0, fix httpbin) = human OK, or lower MIN_GAIN. Loop continues meanwhile with the current values; ties/near-misses are logged, nothing is promoted.
 - 2026-11-09: human asked to submit v000. Promoted to `submission/`, zipped to `build/v000/submission.zip` (sha256 7b73c588...3d3404), submitted as "autoresearch-v000 baseline". 0 submissions left today. Kaggle score goes into the `kaggle` column of `results.tsv` when it finishes; it also tells whether 28 calls / 8 min fits the 12 h runtime.
 - 2026-11-09: program.md slimmed (415 -> ~230 lines); option catalogue, proposal prompt, Langfuse, output format, how-to-follow moved to `automl/REFERENCE.md`.
+- 2026-11-09: idea list pruned (tested ideas TOOLFMT, EDITCHECK/LINT1, SIBLING1 moved to a one-line summary; SUB-CLEAN folded into SUB-LOC / SUB-VER); queue order now CHECKCMP, PLAN0, V2LITE; runtime-risk paragraph shortened.
 
 ## Error log (agent-written; refresh after every run)
 

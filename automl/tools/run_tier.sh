@@ -31,7 +31,14 @@ else echo "no bundle for $V" >&2; exit 2; fi
 IMAGE=${SANDBOX_IMAGE:-swebench-sandbox:amd64}
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "sandbox image $IMAGE missing (see the build line in this script)" >&2; exit 2; }
 
-: "${OLLAMA_API_KEY:?OLLAMA_API_KEY is not set (it lives in ~/.zshrc)}"
+# Dev backend: default Ollama Cloud. DEV_BACKEND=gemini -> Gemini API (automl/models_gemini.yaml, GEMINI_API_KEY).
+if [ "${DEV_BACKEND:-ollama}" = gemini ]; then
+  : "${GEMINI_API_KEY:?GEMINI_API_KEY is not set (it lives in ~/.zshrc)}"
+  MODELS_YAML=automl/models_gemini.yaml; BACKEND_KEY="$GEMINI_API_KEY"
+else
+  : "${OLLAMA_API_KEY:?OLLAMA_API_KEY is not set (it lives in ~/.zshrc)}"
+  MODELS_YAML=automl/models.yaml; BACKEND_KEY="$OLLAMA_API_KEY"
+fi
 docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 2; }
 automl/tools/check_bundle.sh "$B" >/tmp/check_bundle_$$.txt 2>&1 || { cat /tmp/check_bundle_$$.txt >&2; echo "check_bundle FAILED for $B" >&2; exit 2; }
 rm -f /tmp/check_bundle_$$.txt
@@ -97,11 +104,11 @@ print('local thinking adapter: added thinking_level to', n, 'thinking_budget lin
 PYEOF
 fi
 
-CMD=".venv/bin/swegemma eval --tasks data/tasks.jsonl --snapshots-dir data/snapshots --submission-dir $STAGE --results-dir $RUN --models-yaml automl/models.yaml --sandbox docker --image $IMAGE --concurrency 1 --display quiet $FLAGS $* --task-ids $IDS"
+CMD=".venv/bin/swegemma eval --tasks data/tasks.jsonl --snapshots-dir data/snapshots --submission-dir $STAGE --results-dir $RUN --models-yaml $MODELS_YAML --sandbox docker --image $IMAGE --concurrency ${CONCURRENCY:-1} --display quiet $FLAGS $* --task-ids $IDS"
 echo "$CMD" > "$RUN/command.txt"
 echo "bundle=$B (staged: $STAGE) tier=$T n=$(echo $IDS | wc -w | tr -d ' ') flags=[$FLAGS]" >&2
 set +e
-MODEL_PROXY_API_KEY="$OLLAMA_API_KEY" bash -c "$CMD" > "$RUN/run.log" 2>&1
+MODEL_PROXY_API_KEY="$BACKEND_KEY" bash -c "$CMD" > "$RUN/run.log" 2>&1
 RC=$?
 echo "swegemma exit code: $RC (log: $RUN/run.log)" >&2
 

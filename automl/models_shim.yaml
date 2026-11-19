@@ -1,0 +1,9 @@
+# LOCAL ONLY (never inside a bundle). Routes the competition alias to the local shim automl/shim/shim.py,
+# which speaks OpenAI /v1 to swegemma and Ollama NATIVE /api/chat upstream (keeps tool_calls in history,
+# unlike LiteLLM ollama_chat/). Start the shim first (automl/shim/README.md) or use automl/shim/run_shim_tier.sh.
+# The shim holds the Ollama key (env OLLAMA_API_KEY); the key below is a dummy.
+models:
+  gemma-4-31b-it-qat-w4a16-ct:
+    path: openai/gemma4:31b
+    api_base: http://127.0.0.1:11500/v1
+    api_key: dummy

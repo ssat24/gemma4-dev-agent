@@ -106,6 +106,32 @@ Every failed task id + tag is saved (`automl/failures.tsv`). Every 5 experiments
 ```
 Ideas queued (see program.md idea list): edit-first rule, issue restating, py_compile after edit, thinking/temperature tweaks, locator / verifier / reviewer sub-agents, skills, and **SUB-ROUTE** (fixed prompt, a tool-free `briefer` stage picks a task-type playbook; costs 0 of the 28 calls).
 
+## 10a. Update log (newest first; kept current while work goes on)
+
+**2026-11-10**
+- **Kaggle result:** v000 baseline (submission 58159526) = **0.17** public score. Best ever. Old best was 0.05; 3 earlier runs hit "exceeded the allowed runtime". So the 28 calls / 8 min budget fits.
+- Local v000 was 7/24 on dev. Kaggle 0.17 is the only real calibration point we have.
+- v001-v003 (prompt additions) all net 0 or worse. Lesson: adding prompt words does not help. Next try = delete things.
+- **New idea: v004 NOWRITE** (lever L4). Remove the `write_file` and `get_status` tools. Remove "or `write_file`" from the prompt.
+  - Why: in v000 logs 139 of 146 `write_file` calls were scratch scripts (`repro.py`, `verify_*.py`). They burn calls, tokens, and wall time. Kaggle is ~3x slower than local, so slow passes likely die at the 8 min cap.
+  - Risk: tasks needing a new source file must use a heredoc. Model may still call the missing tool.
+  - Keep rule: net >= 0 vs v000 on dev1 (4/14) AND minutes or calls <= 0.85x v000.
+  - Status: built and `check_bundle.sh` = OK (diff vs v000 = 2 tool lines + 1 prompt word, nothing else).
+  - First smoke (2026-11-10) failed with `403`: Ollama billing was past due. Not a bundle fault; not counted.
+  - 2026-11-11: Ollama works again. Smoke on v004 = **1/3 resolved**, 2 non-empty patches, no errors (gate passed). Ran 3 tasks at once.
+  - **New tooling:** `CONCURRENCY=N` env var in `run_tier.sh` (default 1) runs N tasks in parallel. Also `DEV_BACKEND=gemini` (uses `automl/models_gemini.yaml`) as a fallback if Ollama breaks again. Mac sleep is blocked with `caffeinate` around each run.
+  - Caution: parallel runs may make per-task minutes longer (shared CPU/network), so compare minutes only with care. v000's 1.9 min came from serial runs. Pass counts stay fair.
+  - **v004 dev1 result (concurrency 4): 1/14** (only requests_7315). v000 stable on the same tasks = 4/14 (requests_7315, rich_3882, rich_3894, rich_3905).
+    - 5 fastapi tasks: env error (`Router.__init__() got an unexpected keyword 'on_startup'`, starlette vs fastapi). Same in v000. Not the bundle.
+    - 3 rich tasks flipped pass -> fail. Seen in logs: wrong fixes, a confused edit loop, a text-form tool call leak. No `write_file` call was attempted, so the missing tool is not the cause.
+    - Mean 3.0 min (v000 1.9, serial). 2 tasks hit the 8 min limit.
+    - Under the keep rule this is net -3 = DISCARD. **But** concurrency 4 is a confound (shared load, 8 min limit hit on 2 tasks).
+  - **Control done:** v000 on dev1 at concurrency 4 = **4/14** (same 4 tasks, 1.8 min, 0 time stops, 0 empty patches). So concurrency is NOT the problem. v004 vs v000 under equal conditions: 1/14 vs 4/14, 5 vs 0 empty patches, 2 vs 0 time-limit stops, 4.9M vs 2.6M tokens.
+  - **Verdict: v004 NOWRITE = DISCARD (net -3).** Laya was undecided (0.53); the numbers rule. Removing `write_file` did not save time; it made the model flail more.
+  - Lesson so far: prompt additions (v001-v003) net 0, tool removal (v004) net -3. v000 stays best and stays the Kaggle bundle (0.17).
+  - Side find: the 5-7 fastapi dev1 tasks fail on an env error for every version (starlette/fastapi `on_startup`). They are wasted capacity. Worth a human look at the wheels (needs your OK; changes to `data/` are human-only).
+- Honest note: 0.17 is one run on ~120 tasks. A +0.01-0.03 gain is inside Kaggle noise. Local numbers cannot prove it.
+
 ## 10b. Did the ideas help? (auto-updated after every experiment)
 `#` = passed tasks on the dev tier. UP/DOWN/SAME = change vs the best so far. keep = new best.
 
@@ -117,8 +143,9 @@ v000     #######.................  7/24  -       1.9  keep     -         -      
 v001     #####...................  3/14  -       1.4  discard  L1     DOWN -1   TOOLFMT: rule 'native calls only, one per turn, no repeats' 
 v002     #######.................  4/14  -       2.4  discard  L1     SAME +0   EDITCHECK: re-read on not-found, py_compile, real newlines (
 v003     #######.................  4/14  -       2.4  discard  L1     SAME +0   SIBLING1: copy names/messages from closest similar code (sta
+v004     ##......................  1/14  -       3.0  discard  L4     DOWN -3   NOWRITE: removed write_file+get_status tools (stage 1 dev1; 
 
-best so far: v000 (7/24 on dev)   experiments: 4   keep: 1   discard: 3   crash: 0
+best so far: v000 (7/24 on dev)   experiments: 5   keep: 1   discard: 4   crash: 0
 path of the best: v000(7/24)
 ```
 <!-- PROGRESS:END -->

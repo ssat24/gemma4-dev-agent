@@ -1,0 +1,8 @@
+# LOCAL ONLY (never inside a bundle). Alternative dev backend: Gemini API hosted gemma-4-31b-it.
+# Use: DEV_BACKEND=gemini automl/tools/run_tier.sh <version> <tier>   (added 2026-11-11, Ollama billing was past due)
+# Key: GEMINI_API_KEY (~/.zshrc) is passed as MODEL_PROXY_API_KEY by run_tier.sh. No ${VARS} here.
+# Earlier tests (2026-10) saw 500s on 3/4 calls and thoughts mixed into text. Scores are NOT comparable with
+# the Ollama-based v000 numbers; re-run v000 on this backend for a fair baseline.
+models:
+  gemma-4-31b-it-qat-w4a16-ct:
+    path: gemini/gemma-4-31b-it
