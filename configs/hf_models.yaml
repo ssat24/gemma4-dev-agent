@@ -1,7 +1,0 @@
-# LOCAL ONLY. Hugging Face Inference Providers (OpenAI-compatible router), open Gemma 4 31B.
-# Needs HF_TOKEN in env. Use: MODELS_YAML=configs/hf_models.yaml scripts/run_local_eval.sh <task>
-models:
-  gemma-4-31b-it-qat-w4a16-ct:
-    path: openai/google/gemma-4-31B-it
-    api_base: https://router.huggingface.co/v1
-    api_key: ${HF_TOKEN}

@@ -1,9 +1,0 @@
-# Aider-style flow (SequentialAgent): repo_mapper --repo_map--> architect --plan--> editor (+ verifier tool).
-# Main prompt = prompts/system.md (small, has {plan}) + harness rules, via prompts/harness_rules.md. See research/autoprompt.
-name: swe_agent
-agent_class: SequentialAgent
-description: Aider-style map, plan, edit, verify.
-sub_agents:
-  - config_path: sub_agents/repo_mapper.yaml
-  - config_path: sub_agents/architect.yaml
-  - config_path: sub_agents/editor.yaml

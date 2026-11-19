@@ -1,9 +1,0 @@
-name: repo_mapper
-description: Read-only. Input = the issue text. Returns a compact repo map (files, symbols, line numbers) for the code the issue touches.
-model: gemma-4-31b-it-qat-w4a16-ct
-instruction: !include repo_mapper.md
-output_key: repo_map
-tools:
-  - run_command
-  - read_file
-generate_content_config: !include sampling.yaml

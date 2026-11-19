@@ -1,81 +1,0 @@
-2026/11/04 06:29:02 INFO dspy.teleprompt.gepa.gepa: Running GEPA for approx 28 metric calls of the program. This amounts to 2.00 full evals on the train+val set.
-2026/11/04 06:29:02 INFO dspy.teleprompt.gepa.gepa: Using 7 examples for tracking Pareto scores.
-GEPA Optimization:   0%|          | 0/28 [00:00<?, ?rollouts/s]2026/11/04 06:51:32 INFO dspy.evaluate.evaluate: Average Metric: 2.0 / 7 (28.6%)
-2026/11/04 06:51:32 INFO dspy.teleprompt.gepa.gepa: Iteration 0: Base program full valset score: 0.2857142857142857 over 7 / 7 examples
-GEPA Optimization:  25%|██▌       | 7/28 [22:29<1:07:28, 192.78s/rollouts]  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):   0%|          | 0/3 [04:16<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):  33%|███▎      | 1/3 [04:16<08:32, 256.41s/it]Average Metric: 0.00 / 2 (0.0%):  33%|███▎      | 1/3 [07:13<08:32, 256.41s/it]Average Metric: 0.00 / 2 (0.0%):  67%|██████▋   | 2/3 [07:13<03:29, 209.48s/it]Average Metric: 0.00 / 3 (0.0%):  67%|██████▋   | 2/3 [08:47<03:29, 209.48s/it]Average Metric: 0.00 / 3 (0.0%): 100%|██████████| 3/3 [08:47<00:00, 157.10s/it]Average Metric: 0.00 / 3 (0.0%): 100%|██████████| 3/3 [08:47<00:00, 175.94s/it]2026/11/04 07:00:20 INFO dspy.evaluate.evaluate: Average Metric: 0.0 / 3 (0.0%)
-2026/11/04 07:00:20 INFO dspy.teleprompt.gepa.gepa: Iteration 1: Selected program 0 score: 0.2857142857142857
-2026/11/04 07:00:20 WARNING dspy.teleprompt.gepa.gepa_utils:   No valid reflective examples found for step
-2026/11/04 07:00:20 INFO dspy.teleprompt.gepa.gepa: Iteration 1: Exception building reflective dataset: No valid predictions found for any module.
-2026/11/04 07:00:20 INFO dspy.teleprompt.gepa.gepa: Traceback (most recent call last):
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/gepa/proposer/reflective_mutation/reflective_mutation.py", line 420, in propose
-    reflective_dataset = self.adapter.make_reflective_dataset(
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/dspy/teleprompt/gepa/gepa_utils.py", line 469, in make_reflective_dataset
-    raise Exception("No valid predictions found for any module.")
-Exception: No valid predictions found for any module.
-
-2026/11/04 07:00:20 INFO dspy.teleprompt.gepa.gepa: Iteration 1: Reflective mutation did not propose a new candidate
-GEPA Optimization:  36%|███▌      | 10/28 [31:17<55:55, 186.39s/rollouts] 
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):   0%|          | 0/3 [04:11<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):  33%|███▎      | 1/3 [04:11<08:22, 251.21s/it]Average Metric: 0.00 / 2 (0.0%):  33%|███▎      | 1/3 [1:47:26<08:22, 251.21s/it]Average Metric: 0.00 / 2 (0.0%):  67%|██████▋   | 2/3 [1:47:26<1:02:27, 3747.93s/it]Average Metric: 0.00 / 3 (0.0%):  67%|██████▋   | 2/3 [1:49:52<1:02:27, 3747.93s/it]Average Metric: 0.00 / 3 (0.0%): 100%|██████████| 3/3 [1:49:52<00:00, 2103.18s/it]  Average Metric: 0.00 / 3 (0.0%): 100%|██████████| 3/3 [1:49:52<00:00, 2197.59s/it]2026/11/04 08:50:12 INFO dspy.evaluate.evaluate: Average Metric: 0.0 / 3 (0.0%)
-2026/11/04 08:50:12 INFO dspy.teleprompt.gepa.gepa: Iteration 2: Selected program 0 score: 0.2857142857142857
-2026/11/04 08:50:12 WARNING dspy.teleprompt.gepa.gepa_utils:   No valid reflective examples found for step
-2026/11/04 08:50:12 INFO dspy.teleprompt.gepa.gepa: Iteration 2: Exception building reflective dataset: No valid predictions found for any module.
-2026/11/04 08:50:12 INFO dspy.teleprompt.gepa.gepa: Traceback (most recent call last):
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/gepa/proposer/reflective_mutation/reflective_mutation.py", line 420, in propose
-    reflective_dataset = self.adapter.make_reflective_dataset(
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/dspy/teleprompt/gepa/gepa_utils.py", line 469, in make_reflective_dataset
-    raise Exception("No valid predictions found for any module.")
-Exception: No valid predictions found for any module.
-
-2026/11/04 08:50:12 INFO dspy.teleprompt.gepa.gepa: Iteration 2: Reflective mutation did not propose a new candidate
-GEPA Optimization:  46%|████▋     | 13/28 [2:21:10<3:43:25, 893.73s/rollouts]
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):   0%|          | 0/3 [01:44<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):  33%|███▎      | 1/3 [01:44<03:28, 104.01s/it]Average Metric: 1.00 / 2 (50.0%):  33%|███▎      | 1/3 [04:17<03:28, 104.01s/it] Average Metric: 1.00 / 2 (50.0%):  67%|██████▋   | 2/3 [04:17<02:13, 133.35s/it]Average Metric: 1.00 / 3 (33.3%):  67%|██████▋   | 2/3 [09:42<02:13, 133.35s/it]Average Metric: 1.00 / 3 (33.3%): 100%|██████████| 3/3 [09:42<00:00, 220.56s/it]Average Metric: 1.00 / 3 (33.3%): 100%|██████████| 3/3 [09:42<00:00, 194.08s/it]2026/11/04 08:59:55 INFO dspy.evaluate.evaluate: Average Metric: 1.0 / 3 (33.3%)
-2026/11/04 08:59:55 INFO dspy.teleprompt.gepa.gepa: Iteration 3: Selected program 0 score: 0.2857142857142857
-2026/11/04 08:59:55 WARNING dspy.teleprompt.gepa.gepa_utils:   No valid reflective examples found for step
-2026/11/04 08:59:55 INFO dspy.teleprompt.gepa.gepa: Iteration 3: Exception building reflective dataset: No valid predictions found for any module.
-2026/11/04 08:59:55 INFO dspy.teleprompt.gepa.gepa: Traceback (most recent call last):
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/gepa/proposer/reflective_mutation/reflective_mutation.py", line 420, in propose
-    reflective_dataset = self.adapter.make_reflective_dataset(
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/dspy/teleprompt/gepa/gepa_utils.py", line 469, in make_reflective_dataset
-    raise Exception("No valid predictions found for any module.")
-Exception: No valid predictions found for any module.
-
-2026/11/04 08:59:55 INFO dspy.teleprompt.gepa.gepa: Iteration 3: Reflective mutation did not propose a new candidate
-GEPA Optimization:  57%|█████▋    | 16/28 [2:30:52<2:11:57, 659.76s/rollouts]
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):   0%|          | 0/3 [02:25<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):  33%|███▎      | 1/3 [02:25<04:51, 145.54s/it]Average Metric: 2.00 / 2 (100.0%):  33%|███▎      | 1/3 [06:56<04:51, 145.54s/it]Average Metric: 2.00 / 2 (100.0%):  67%|██████▋   | 2/3 [06:56<03:39, 219.08s/it]Average Metric: 3.00 / 3 (100.0%):  67%|██████▋   | 2/3 [10:32<03:39, 219.08s/it]Average Metric: 3.00 / 3 (100.0%): 100%|██████████| 3/3 [10:32<00:00, 217.82s/it]Average Metric: 3.00 / 3 (100.0%): 100%|██████████| 3/3 [10:32<00:00, 210.80s/it]2026/11/04 09:10:27 INFO dspy.evaluate.evaluate: Average Metric: 3.0 / 3 (100.0%)
-2026/11/04 09:10:27 INFO dspy.teleprompt.gepa.gepa: Iteration 4: Selected program 0 score: 0.2857142857142857
-2026/11/04 09:10:27 INFO dspy.teleprompt.gepa.gepa: Iteration 4: All subsample scores perfect for parent 0. Skipping.
-2026/11/04 09:10:27 INFO dspy.teleprompt.gepa.gepa: Iteration 4: Reflective mutation did not propose a new candidate
-GEPA Optimization:  68%|██████▊   | 19/28 [2:41:24<1:17:11, 514.62s/rollouts]
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):   0%|          | 0/3 [01:57<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):  33%|███▎      | 1/3 [01:57<03:54, 117.34s/it]Average Metric: 0.00 / 2 (0.0%):  33%|███▎      | 1/3 [06:59<03:54, 117.34s/it]Average Metric: 0.00 / 2 (0.0%):  67%|██████▋   | 2/3 [06:59<03:46, 226.02s/it]Average Metric: 1.00 / 3 (33.3%):  67%|██████▋   | 2/3 [08:44<03:46, 226.02s/it]Average Metric: 1.00 / 3 (33.3%): 100%|██████████| 3/3 [08:44<00:00, 170.62s/it]Average Metric: 1.00 / 3 (33.3%): 100%|██████████| 3/3 [08:44<00:00, 174.71s/it]2026/11/04 09:19:11 INFO dspy.evaluate.evaluate: Average Metric: 1.0 / 3 (33.3%)
-2026/11/04 09:19:11 INFO dspy.teleprompt.gepa.gepa: Iteration 5: Selected program 0 score: 0.2857142857142857
-2026/11/04 09:19:11 WARNING dspy.teleprompt.gepa.gepa_utils:   No valid reflective examples found for step
-2026/11/04 09:19:11 INFO dspy.teleprompt.gepa.gepa: Iteration 5: Exception building reflective dataset: No valid predictions found for any module.
-2026/11/04 09:19:11 INFO dspy.teleprompt.gepa.gepa: Traceback (most recent call last):
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/gepa/proposer/reflective_mutation/reflective_mutation.py", line 420, in propose
-    reflective_dataset = self.adapter.make_reflective_dataset(
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/dspy/teleprompt/gepa/gepa_utils.py", line 469, in make_reflective_dataset
-    raise Exception("No valid predictions found for any module.")
-Exception: No valid predictions found for any module.
-
-2026/11/04 09:19:11 INFO dspy.teleprompt.gepa.gepa: Iteration 5: Reflective mutation did not propose a new candidate
-GEPA Optimization:  79%|███████▊  | 22/28 [2:50:08<40:43, 407.24s/rollouts]  
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):   0%|          | 0/3 [01:30<?, ?it/s]Average Metric: 1.00 / 1 (100.0%):  33%|███▎      | 1/3 [01:30<03:00, 90.45s/it]Average Metric: 2.00 / 2 (100.0%):  33%|███▎      | 1/3 [04:33<03:00, 90.45s/it]Average Metric: 2.00 / 2 (100.0%):  67%|██████▋   | 2/3 [04:33<02:24, 144.94s/it]Average Metric: 2.00 / 3 (66.7%):  67%|██████▋   | 2/3 [07:01<02:24, 144.94s/it] Average Metric: 2.00 / 3 (66.7%): 100%|██████████| 3/3 [07:01<00:00, 146.44s/it]Average Metric: 2.00 / 3 (66.7%): 100%|██████████| 3/3 [07:01<00:00, 140.59s/it]2026/11/04 09:26:13 INFO dspy.evaluate.evaluate: Average Metric: 2.0 / 3 (66.7%)
-2026/11/04 09:26:13 INFO dspy.teleprompt.gepa.gepa: Iteration 6: Selected program 0 score: 0.2857142857142857
-2026/11/04 09:26:13 WARNING dspy.teleprompt.gepa.gepa_utils:   No valid reflective examples found for step
-2026/11/04 09:26:13 INFO dspy.teleprompt.gepa.gepa: Iteration 6: Exception building reflective dataset: No valid predictions found for any module.
-2026/11/04 09:26:13 INFO dspy.teleprompt.gepa.gepa: Traceback (most recent call last):
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/gepa/proposer/reflective_mutation/reflective_mutation.py", line 420, in propose
-    reflective_dataset = self.adapter.make_reflective_dataset(
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/shashi.satyam/Projects/dev_open/gemma4-dev-agent/.venv/lib/python3.12/site-packages/dspy/teleprompt/gepa/gepa_utils.py", line 469, in make_reflective_dataset
-    raise Exception("No valid predictions found for any module.")
-Exception: No valid predictions found for any module.
-
-2026/11/04 09:26:13 INFO dspy.teleprompt.gepa.gepa: Iteration 6: Reflective mutation did not propose a new candidate
-GEPA Optimization:  89%|████████▉ | 25/28 [2:57:10<16:12, 324.31s/rollouts]
-  0%|          | 0/3 [00:00<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):   0%|          | 0/3 [02:53<?, ?it/s]Average Metric: 0.00 / 1 (0.0%):  33%|███▎      | 1/3 [02:53<05:47, 173.96s/it]Average Metric: 0.00 / 2 (0.0%):  33%|███▎      | 1/3 [07:54<05:47, 173.96s/it]Average Metric: 0.00 / 2 (0.0%):  67%|██████▋   | 2/3 [07:54<04:08, 248.41s/it]/Users/shashi.satyam/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
-  warnings.warn('resource_tracker: There appear to be %d '

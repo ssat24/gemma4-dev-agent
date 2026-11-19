@@ -1,9 +1,0 @@
-# Aider-style flow as a SequentialAgent (each step sees the issue; outputs flow through session state):
-#   repo_mapper --repo_map--> architect --plan--> editor (small main prompt + the plan = dynamic prompt) [--> verifier tool]
-name: swe_agent
-agent_class: SequentialAgent
-description: Aider-style map, plan, edit, verify.
-sub_agents:
-  - config_path: sub_agents/repo_mapper.yaml
-  - config_path: sub_agents/architect.yaml
-  - config_path: sub_agents/editor.yaml
