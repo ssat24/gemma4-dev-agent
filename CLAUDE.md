@@ -29,6 +29,7 @@ Plain-words summary of both: `README.md` section 11.
 - Promote only with the commands in `automl/program.md` ("Promotion", human only: copy to `submission/`, re-check, zip to `build/`). Kaggle submit = human only, max 1 per day.
 - Before any submit: local eval on the dev and check tiers, read `results/*/logs/` and `test_outputs/`.
 - Second track: Small Model Prize ($10k, E2B/E4B base model). Notes: `README.md` section 4 and memory `small-model-prize`. The main `submission/` stays on 31B until a smaller model scores better on Kaggle vLLM (E4B so far: 1/8, 1/8, 1/16 vs 31B 7-8/40). Build the E4B track later by copying the pipeline and changing `MODEL:`.
+- E4B bundle: `submission_e4b/` (v000 + adapter `smith`; weights gitignored, rebuild line in `automl/GUIDE.md` 10a). Check: `automl/tools/check_bundle.sh submission_e4b --model gemma-4-e4b-it-qat-w4a16-ct --allow-adapters`. Kaggle ref 59204040.
 - Never put gold patches or hidden test content into prompts (no task leakage). Rules must be generic. `check_bundle.sh` greps bundles for any 30+ char line of a task `patch` / `test_patch`.
 
 ## 3. Repo safety

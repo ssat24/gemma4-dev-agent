@@ -108,6 +108,11 @@ Ideas queued (see program.md idea list): edit-first rule, issue restating, py_co
 
 ## 10a. Update log (newest first; kept current while work goes on)
 
+**2026-12-01**
+- **Small-model submit (human request):** E4B + LoRA `smith` (r16, 477-example SFT, passed Kaggle vLLM format check 2026-11-18). Bundle `submission_e4b/` = v000 prompt/sampling/eval_config + `model: gemma-4-e4b-it-qat-w4a16-ct`, `adapter: smith`. `check_bundle.sh --model gemma-4-e4b-it-qat-w4a16-ct --allow-adapters` = OK. Zip `build/e4b_smith_v1/submission.zip` (sha256 52561b9e...64a69a4, 140 MB). Kaggle ref **59204040**, pending. No local resolve test (no E4B backend locally). `submission/` stays 31B v000 (0.17).
+- Weights not in git (`*.safetensors` ignored). Rebuild: `cp build/finetune/adapters/e4b_smith_v1/adapter_model.safetensors submission_e4b/adapters/smith/` (or Kaggle dataset `gemma4-e4b-adapter-smith-v1`).
+- Deadline 2026-12-02 23:59: 1 submit left (tomorrow). 2 final picks: v000 (0.17) + best E4B.
+
 **2026-11-10**
 - **Kaggle result:** v000 baseline (submission 58159526) = **0.17** public score. Best ever. Old best was 0.05; 3 earlier runs hit "exceeded the allowed runtime". So the 28 calls / 8 min budget fits.
 - Local v000 was 7/24 on dev. Kaggle 0.17 is the only real calibration point we have.
