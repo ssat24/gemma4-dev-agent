@@ -1,5 +1,7 @@
 # Repo rules (MANDATORY)
 
+Competition ended 2026-12-02 (143/7142, silver). Repo is now a public archive of the approach; Kaggle-submission rules below are kept as history.
+
 ## 0. Reply style
 - ALWAYS caveman mode (level: full) from first reply of every session. Drop only if user says "stop caveman" or "normal mode".
 - Drop articles/filler/pleasantries. Short bullets, plain words. Code, commands, paths, errors stay exact.

@@ -30,6 +30,3 @@ __pycache__/
 automl/results.tsv
 automl/failures.tsv
 automl/scoreboard/
-
-# lab scratch bundle (automl/lab/automl-lab.ipynb)
-automl/versions/vlab*/

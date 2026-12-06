@@ -10,7 +10,7 @@ Sources: Kaggle pages (Evaluation, Prizes, Timeline, Rules, "Model Selection, Bu
 - Score = % of tasks where the patch makes the hidden tests pass (PASS/FAIL, like SWE-Bench).
 - We do not write a program. We ship a config bundle (`submission.zip`). Kaggle compiles it into a Google ADK agent.
 
-## 2. Dates (all 11:59 PM UTC)
+## 2. Dates (all 11:59 PM UTC; competition ended)
 | Date | What |
 |---|---|
 | 2026-11-12 | Paper track deadline (optional) |
