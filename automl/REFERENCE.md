@@ -4,7 +4,7 @@ Steering lives in `program.md`. If this file disagrees with it, program.md wins.
 
 ## Option catalogue (every knob the competition gives us for the submission)
 
-Check this table before declaring a lever exhausted. Every row is allowed by the harness (`README.md` section 11.8) and sits inside the whitelist above unless marked "locked".
+Check this table before declaring a lever exhausted. Every row is allowed by the harness (`docs/competition-rules.md` section 11.8) and sits inside the whitelist above unless marked "locked".
 
 | Option | Where | Values / notes | Lever | Tried |
 |---|---|---|---|---|
