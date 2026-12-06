@@ -1,11 +1,11 @@
-"""Generate exp/automl-lab.ipynb (run once; the notebook is the product)."""
+"""Generate automl/lab/automl-lab.ipynb (run once; the notebook is the product)."""
 import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(sys.argv[1])
-OUT = ROOT / "exp" / "automl-lab.ipynb"
+OUT = ROOT / "automl" / "lab" / "automl-lab.ipynb"
 cells = []
 
 

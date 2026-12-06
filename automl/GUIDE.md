@@ -92,7 +92,7 @@ Every failed task id + tag is saved (`automl/failures.tsv`). Every 5 experiments
 | why a task failed | `automl/failures.tsv`, Langfuse (env `autoresearch`, filter by tag) |
 | one proposal's fate | `automl/proposals.md` |
 | a version | `automl/versions/vNNN/` (bundle + meta.json) |
-| rules in plain words | `README.md` §11-12 |
+| rules in plain words | `docs/competition-rules.md` §11-12 |
 | long lookups | `automl/REFERENCE.md` |
 
 ## 10. What happened so far (2026-11-09)

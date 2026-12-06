@@ -1,46 +1,35 @@
 # secrets
 .env
+!.env.example
 
 # competition data / wheels (large, not ours to share)
 data/
 harness_wheels/
 
+# model weights (large)
+*.safetensors
+
 # local env + outputs
 .venv/
 build/
 results/
-.qodo/
-.DS_Store
-.ipynb_checkpoints/
-__pycache__/
-
-# model weights (large)
-*.safetensors
 *.egg-info/
+__pycache__/
+.ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/
+.DS_Store
+
+# tool caches
 .archify/
 .qodo/
-
-# prompt optimizer outputs (task-specific content)
-research/candidates/
-research/gepa_run*/
-research/nav/gepa_runs/
-research/nav/*.log
-research/opt_log.tsv
-research/confirm.tsv
-research/prompt_opt/dspy_gepa_best.json
-research/autoprompt/results.tsv
-research/autoprompt/kaggle.tsv
-research/autoprompt/STORY.md
-research/baselines/
-.claude/scheduled_tasks.*
 .aider*
+.claude/scheduled_tasks.*
 
 # autoresearch local scoreboard (rebuilt by score.py)
 automl/results.tsv
 automl/failures.tsv
 automl/scoreboard/
 
-# lab scratch bundle (exp/automl-lab.ipynb)
+# lab scratch bundle (automl/lab/automl-lab.ipynb)
 automl/versions/vlab*/
